@@ -1,0 +1,34 @@
+@startuml indexer
+!include <C4/C4_Component>
+
+title fastrag — компоненты индексатора
+
+System_Ext(dataset, "Набор документов", "DATASET_PATH")
+ContainerDb(index, "Индекс", "файлы: index/vN/")
+ContainerDb(reports, "Отчёты", "файлы")
+ContainerDb(config, "Конфигурация", "config.toml + .env")
+
+Container_Boundary(indexer, "Индексатор") {
+    Component(walk, "Обход", "", "Список файлов, sha256, сравнение с манифестом прошлого индекса")
+    Component(loaders, "Загрузчики", "реестр по расширению", "PDF, DOCX, HTML, MD, TXT; новый формат — новый загрузчик без правки ядра")
+    Component(norm, "Нормализация", "", "Кодировка, пробелы, переносы, дубли по хэшу")
+    Component(chunker, "Разбиение", "", "По структуре документа: страница или раздел; длинный раздел — по размеру с перекрытием")
+    Component(embedder, "Эмбеддер", "bge-m3", "Векторы фрагментов пачками")
+    Component(writer, "Сборщик индекса", "", "Пишет vN+1 во временную папку, подменяет переименованием")
+    Component(errors, "Журнал ошибок", "", "Файл, этап, ошибка; сбой одного файла не останавливает прогон")
+}
+
+Rel(walk, dataset, "Читает")
+Rel(walk, loaders, "Передаёт новые и изменённые файлы")
+Rel(loaders, norm, "Текст и локаторы")
+Rel(norm, chunker, "Чистый текст")
+Rel(chunker, embedder, "Фрагменты")
+Rel(embedder, writer, "Фрагменты с векторами")
+Rel(writer, index, "Пишет")
+Rel(loaders, errors, "Ошибки разбора")
+Rel(norm, errors, "Пустые и битые документы")
+Rel(errors, reports, "Пишет")
+Rel(walk, config, "Берёт путь и параметры разбиения")
+
+SHOW_LEGEND()
+@enduml

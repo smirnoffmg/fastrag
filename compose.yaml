@@ -1,0 +1,67 @@
+# ollama and the reranker run on the host, outside Compose: on macOS a
+# containerised model server cannot reach the GPU.
+name: fastrag
+
+services:
+  fastrag:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATASET_PATH: /data
+      EMBEDDER_URL: ${EMBEDDER_URL:-http://host.docker.internal:11434}
+      RERANKER_URL: ${RERANKER_URL:-http://host.docker.internal:8012}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ${DATASET_PATH:-./data}:/data:ro
+      - ${EVAL_DIR:-./eval}:/eval:ro
+      - ./reports:/app/reports
+      - fastrag-data:/var/lib/fastrag
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+      --allowed-hosts mlflow:5000,localhost:*,127.0.0.1:*
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - "5001:5000"
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    volumes:
+      - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:13.2.7
+    depends_on:
+      - prometheus
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+
+volumes:
+  fastrag-data:
+  mlflow-data:
+  prometheus-data:
+  grafana-data:

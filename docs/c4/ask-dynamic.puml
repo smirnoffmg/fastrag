@@ -1,0 +1,31 @@
+@startuml ask-dynamic
+!include <C4/C4_Dynamic>
+
+title fastrag — вопрос, пока Википедия недоступна
+
+Person(employee, "Сотрудник")
+System_Ext(wiki, "Википедия / РуВики")
+System_Ext(llm, "LLM-провайдер")
+
+Container_Boundary(api, "Сервис ответов") {
+    Component(pipeline, "Конвейер ответа", "")
+    Component(retrieval, "Локальный поиск", "BM25 + bge-m3 → RRF → реранкер")
+    Component(wikiad, "Адаптер MediaWiki: wikipedia", "свой breaker")
+    Component(gate, "Гейт отказа", "")
+    Component(generator, "Генератор", "LLM")
+    Component(checker, "Проверка цитат", "")
+}
+
+Rel(employee, pipeline, "POST /ask", "JSON")
+Rel(pipeline, retrieval, "Ищет фрагменты", "одновременно с шагом 3")
+Rel(pipeline, wikiad, "Ищет по вопросу пользователя", "одновременно с шагом 2")
+Rel(wikiad, wiki, "Запрос", "таймаут; после серии сбоев breaker открыт и запрос не уходит")
+Rel(wikiad, pipeline, "Ошибка → external: unavailable, внешних фрагментов нет")
+Rel(pipeline, gate, "Лучший локальный фрагмент выше порога → фактов достаточно")
+Rel(pipeline, generator, "Промпт с локальными фрагментами")
+Rel(generator, llm, "Генерация", "temperature = 0")
+Rel(pipeline, checker, "Ссылки ведут на выданные фрагменты")
+Rel(pipeline, employee, "Ответ со ссылками, external: unavailable")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,61 @@
+# Frozen with the code. After freeze nothing here changes; Dataset B is
+# connected through DATASET_PATH in the environment (see .env.example).
+
+[chunking]
+# One chunk, one thought: sections that fit stay whole.
+max_chars = 1600
+overlap_chars = 200
+
+[retrieval]
+lexical_k = 50
+dense_k = 50
+rrf_k = 60
+# 20 x 1500 kept most of the reranking gain at 1.2 s median in corpus.
+rerank_candidates = 20
+rerank_chars = 1500
+context_k = 5
+
+[gate]
+# Reranker score below which local evidence counts as insufficient.
+# Placeholder: choose on one half of Dataset A, check on the other, then freeze.
+threshold = 0.0
+
+[models]
+embedder = "bge-m3"
+reranker = "bge-reranker-v2-m3"
+# Development default from the local ollama; the team picks the final model before freeze.
+llm = "qwen2.5:7b"
+
+[generation]
+context_chars = 8000
+
+[external]
+enabled = true
+# Sources are queried in parallel; one that has not answered by the deadline
+# counts as unavailable. Keep timeout_s * (retries + 1) + backoff under it.
+deadline_s = 5.0
+
+[[external.sources]]
+name = "wikipedia"
+kind = "mediawiki"
+base_url = "https://ru.wikipedia.org/w/api.php"
+timeout_s = 2.0
+retries = 1
+backoff_s = 0.5
+breaker_failures = 3
+breaker_reset_s = 30.0
+limit = 3
+
+# A second source is one more block. RuWiki is MediaWiki too, but on 01.12.2026
+# its API answered automated clients with 403 (ru.ruwiki.ru) or a Qrator
+# redirect (ruwiki.ru), so it stays off until access is agreed with the customer.
+# [[external.sources]]
+# name = "ruwiki"
+# kind = "mediawiki"
+# base_url = "https://ru.ruwiki.ru/w/api.php"
+# timeout_s = 2.0
+# retries = 1
+# backoff_s = 0.5
+# breaker_failures = 3
+# breaker_reset_s = 30.0
+# limit = 3

@@ -1,0 +1,58 @@
+import json
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from fastrag.config import ChunkingSettings
+from fastrag.indexing.build import build_index, load_index
+
+
+class LengthEmbedder:
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        return [[float(len(t)), 1.0] for t in texts]
+
+
+@pytest.mark.anyio
+async def test_bad_file_goes_to_report_and_does_not_stop_the_build(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "ok.txt").write_text("Отпуск 28 дней.", encoding="utf-8")
+    (data / "broken.txt").write_bytes(b"\xff\xfe\xfa")
+    (data / "img.xyz").write_bytes(b"1")
+    index_dir = tmp_path / "index"
+
+    result = await build_index(data, index_dir, ChunkingSettings(1600, 200), LengthEmbedder())
+
+    assert result.documents == 1
+    assert {(e.path, e.stage) for e in result.errors} == {
+        ("broken.txt", "load"),
+        ("img.xyz", "load"),
+    }
+    report = json.loads((result.version_dir / "errors.json").read_text(encoding="utf-8"))
+    assert len(report) == 2
+    index = load_index(index_dir)
+    assert [c.doc_id for c in index.chunks] == ["ok.txt"]
+    assert index.vectors == [[float(len("ok\nОтпуск 28 дней.")), 1.0]]
+
+
+@pytest.mark.anyio
+async def test_rebuild_switches_current_to_the_new_version(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "a.txt").write_text("один", encoding="utf-8")
+    index_dir = tmp_path / "index"
+    first = await build_index(data, index_dir, ChunkingSettings(1600, 200), LengthEmbedder())
+    (data / "b.txt").write_text("два", encoding="utf-8")
+    second = await build_index(data, index_dir, ChunkingSettings(1600, 200), LengthEmbedder())
+
+    assert first.version_dir != second.version_dir
+    assert first.version_dir.exists()
+    assert {c.doc_id for c in load_index(index_dir).chunks} == {"a.txt", "b.txt"}
+
+
+def test_missing_index_loads_as_empty(tmp_path: Path) -> None:
+    from fastrag.indexing.build import load_index_or_empty
+
+    index = load_index_or_empty(tmp_path / "nothing")
+    assert index.chunks == [] and index.vectors == []

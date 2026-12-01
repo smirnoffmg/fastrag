@@ -1,0 +1,49 @@
+@startuml api
+!include <C4/C4_Component>
+
+title fastrag — компоненты сервиса ответов
+
+ContainerDb(index, "Индекс", "файлы")
+ContainerDb(config, "Конфигурация", "config.toml + .env")
+ContainerDb(snapshot, "Кэш внешнего источника", "файлы")
+System_Ext(llm, "LLM-провайдер")
+System_Ext(wiki, "Википедия, РуВики, …", "сайты на MediaWiki")
+
+Container_Boundary(api, "Сервис ответов") {
+    Component(http, "HTTP-слой", "HTTP API", "/ask, /search, /health, /ready; схема ответа: answer, citations, refused, reason, external")
+    Component(pipeline, "Конвейер ответа", "", "Локальный и внешний поиск одновременно → общая выдача по скору → гейт → генерация → проверка")
+    Component(lexical, "Лексический поиск", "BM25", "Top-50; он же baseline")
+    Component(dense, "Плотный поиск", "bge-m3", "Top-50 по косинусу")
+    Component(fusion, "Слияние", "RRF, k = 60", "Один список из двух по рангам")
+    Component(rerank, "Реранкер", "bge-reranker-v2-m3", "20 кандидатов по 1500 символов; его скор — шкала гейта")
+    Component(gate, "Гейт отказа", "", "Порог на скоре реранкера, заданный до freeze")
+    Component(source, "Порт Source", "контракт", "search(query, k) → [Passage]; локальный индекс и внешние адаптеры за одним контрактом")
+    Component(composite, "Составной внешний источник", "", "Параллельный опрос с общим дедлайном; внешние фрагменты через тот же реранкер и порог; состояние по каждому источнику")
+    Component(wikiad, "Адаптер MediaWiki", "MediaWiki API", "Один экземпляр на источник: свой таймаут, повторы на 429/5xx, breaker, кэш")
+    Component(prompt, "Сборщик промпта", "", "Фрагменты в разделителях с [doc#chunk]; инструкция «только по фрагментам, иначе NO_ANSWER»")
+    Component(generator, "Генератор", "LLM", "temperature = 0")
+    Component(checker, "Проверка цитат", "", "Каждая [id] есть в контексте; без верных цитат — отказ")
+}
+
+Rel(http, pipeline, "Вызывает")
+Rel(pipeline, lexical, "Ищет")
+Rel(pipeline, dense, "Ищет")
+Rel(pipeline, fusion, "Сливает")
+Rel(pipeline, rerank, "Переранжирует")
+Rel(pipeline, gate, "Спрашивает, хватает ли фактов")
+Rel(pipeline, composite, "Ищет во внешних одновременно с локальным поиском, если политика разрешает")
+Rel(composite, source, "Опрашивает каждый источник через")
+Rel(composite, rerank, "Ставит внешние фрагменты на общую шкалу")
+Rel(wikiad, source, "Реализует")
+Rel(pipeline, prompt, "Собирает контекст")
+Rel(pipeline, generator, "Генерирует")
+Rel(pipeline, checker, "Проверяет ответ")
+Rel(lexical, index, "Читает")
+Rel(dense, index, "Читает")
+Rel(gate, config, "Берёт порог")
+Rel(wikiad, wiki, "HTTPS")
+Rel(wikiad, snapshot, "Кэширует")
+Rel(generator, llm, "HTTPS")
+
+SHOW_LEGEND()
+@enduml

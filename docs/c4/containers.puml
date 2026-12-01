@@ -1,0 +1,49 @@
+@startuml containers
+!include <C4/C4_Container>
+
+title fastrag — контейнеры
+
+Person(employee, "Сотрудник")
+Person(expert, "Эксперт базы знаний")
+System_Ext(dataset, "Набор документов", "DATASET_PATH")
+System_Ext(llm, "LLM-провайдер", "OpenAI-совместимый API")
+System_Ext(wiki, "Википедия / РуВики", "MediaWiki API")
+System_Ext(models, "Модели на хосте", "ollama: bge-m3 и LLM; llama-server: реранкер")
+
+System_Boundary(fastrag, "fastrag") {
+    Container(api, "Сервис ответов", "HTTP-сервис", "/ask, /search, /health, /ready; поиск, гейт отказа, генерация, проверка цитат")
+    Container(indexer, "Индексатор", "CLI", "Загрузка, нормализация, разбиение, BM25 и векторы; отчёт об ошибках документов")
+    Container(eval, "Скрипт оценки", "CLI", "Прогон dev-набора: baseline против итога, поиск и ответы раздельно, устойчивость")
+    ContainerDb(index, "Индекс", "файлы: index/vN/", "Фрагменты с локаторами, BM25, векторы bge-m3, манифест: хэши файлов и конфигурации")
+    ContainerDb(config, "Конфигурация", "config.toml в git + .env", "Модели, промпты, пороги заморожены в git; через окружение меняются только путь к данным и ключи")
+    ContainerDb(snapshot, "Кэш внешнего источника", "файлы: cache/wiki/", "Ответы Википедии по запросу; снимок для воспроизводимой оценки")
+    ContainerDb(reports, "Отчёты", "файлы: reports/", "Ошибки документов, метрики, разбор ошибок")
+    Container(mlflow, "Журнал экспериментов", "MLflow", "Прогоны оценки: замороженная конфигурация, версия индекса, метрики, таблица сравнения")
+    Container(prometheus, "Сбор метрик", "Prometheus", "Опрашивает /metrics сервиса раз в 15 с")
+    Container(grafana, "Дашборд", "Grafana", "Задержка p50/p95, RPS, доля 5xx, доля отказов, состояние breaker, стадии конвейера")
+}
+
+Rel(employee, api, "Спрашивает", "HTTP, JSON")
+Rel(expert, indexer, "Запускает", "fastrag index")
+Rel(expert, eval, "Запускает", "fastrag eval")
+Rel(indexer, dataset, "Читает", "только чтение")
+Rel(indexer, index, "Собирает vN+1 и подменяет переименованием")
+Rel(indexer, reports, "Пишет ошибки документов")
+Rel(api, index, "Читает при старте", "только чтение")
+Rel(api, config, "Читает")
+Rel(indexer, config, "Читает")
+Rel(api, llm, "Генерирует ответ, если LLM внешняя", "HTTPS")
+Rel(api, wiki, "Ищет по вопросу", "HTTPS, таймаут, circuit breaker")
+Rel(api, snapshot, "Пишет и читает")
+Rel(eval, api, "Задаёт вопросы dev-набора", "HTTP")
+Rel(eval, reports, "Пишет метрики и таблицу сравнения")
+Rel(eval, mlflow, "Логирует прогон", "HTTP")
+Rel(prometheus, api, "Опрашивает /metrics", "HTTP")
+Rel(grafana, prometheus, "PromQL", "HTTP")
+Rel(expert, grafana, "Смотрит", "браузер")
+Rel(expert, mlflow, "Сравнивает прогоны", "браузер")
+Rel(api, models, "Эмбеддинги, реранкинг, генерация", "HTTP")
+Rel(indexer, models, "Эмбеддинги", "HTTP")
+
+SHOW_LEGEND()
+@enduml
