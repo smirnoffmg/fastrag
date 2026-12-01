@@ -8,10 +8,11 @@ Dev set: JSON Lines, one object per question:
 """
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import fmean
+from typing import Any
 
 from fastrag.evaluation.metrics import ndcg_at_k, recall_at_k, reciprocal_rank
 
@@ -26,21 +27,47 @@ class DevItem:
     paraphrases: tuple[str, ...] = ()
 
 
+def _field[T](raw: Mapping[str, Any], key: str, default: T, check: Callable[[Any], bool]) -> T:
+    value = raw.get(key, default)
+    if not check(value):
+        raise ValueError(f"field {key!r} has a wrong value {value!r}")
+    return value  # type: ignore[no-any-return]
+
+
+def _strings(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def _dev_item(raw: Any) -> DevItem:
+    if not isinstance(raw, dict):
+        raise ValueError("a line must be a JSON object")
+    if "id" not in raw:
+        raise ValueError("field 'id' is missing")
+    return DevItem(
+        _field(raw, "id", "", lambda v: isinstance(v, str) and v != ""),
+        _field(raw, "question", "", lambda v: isinstance(v, str) and v.strip() != ""),
+        frozenset(_field(raw, "relevant_docs", [], _strings)),
+        _field(raw, "answerable", True, lambda v: isinstance(v, bool)),
+        _field(raw, "answer", None, lambda v: v is None or isinstance(v, str)),
+        tuple(_field(raw, "paraphrases", [], _strings)),
+    )
+
+
 def read_dev_set(path: Path) -> list[DevItem]:
-    items = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            raw = json.loads(line)
-            items.append(
-                DevItem(
-                    raw["id"],
-                    raw["question"],
-                    frozenset(raw.get("relevant_docs", [])),
-                    bool(raw.get("answerable", True)),
-                    raw.get("answer"),
-                    tuple(raw.get("paraphrases", [])),
-                )
-            )
+    """Strict: a wrong type here would not crash later, it would skew the metrics."""
+    items: list[DevItem] = []
+    seen: set[str] = set()
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            item = _dev_item(json.loads(line))
+        except ValueError as e:
+            raise ValueError(f"{path.name}:{n}: {e}") from e
+        if item.id in seen:
+            raise ValueError(f"{path.name}:{n}: duplicate id {item.id!r}")
+        seen.add(item.id)
+        items.append(item)
     return items
 
 
@@ -58,16 +85,6 @@ def retrieval_scores(
         f"recall@{k}": fmean(recall_at_k(rankings[i.id], i.relevant_docs, k) for i in answerable),
         "mrr": fmean(reciprocal_rank(rankings[i.id], i.relevant_docs) for i in answerable),
         f"ndcg@{k}": fmean(ndcg_at_k(rankings[i.id], i.relevant_docs, k) for i in answerable),
-    }
-
-
-def refusal_scores(items: Sequence[DevItem], refused: Mapping[str, bool]) -> dict[str, float]:
-    tp = sum(1 for i in items if refused[i.id] and not i.answerable)
-    fp = sum(1 for i in items if refused[i.id] and i.answerable)
-    fn = sum(1 for i in items if not refused[i.id] and not i.answerable)
-    return {
-        "refusal_precision": tp / (tp + fp) if tp + fp else 0.0,
-        "refusal_recall": tp / (tp + fn) if tp + fn else 0.0,
     }
 
 

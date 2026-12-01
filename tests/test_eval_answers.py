@@ -50,3 +50,10 @@ def test_agreement_compares_decision_and_cited_documents() -> None:
     others = [answer(False, ("a",)), answer(False, ("b",)), answer(True, ())]
     assert agreement(base, others) == 1 / 3
     assert agreement(base, []) == 1.0
+
+
+def test_citation_lists_attach_every_label_to_the_sentence() -> None:
+    assert sentence_labels("Отпуск 28 дней [S1, s2]. Суточные 700 рублей. [S3; S1]") == [
+        ("Отпуск 28 дней.", ["S1", "S2"]),
+        ("Суточные 700 рублей.", ["S3", "S1"]),
+    ]

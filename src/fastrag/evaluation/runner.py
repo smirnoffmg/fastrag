@@ -61,6 +61,12 @@ async def judge_citations(judge: Judge, answer: Answer) -> tuple[float, float]:
     return recall, precision
 
 
+def _model_failed(answer: Answer) -> bool:
+    """A model outage says nothing about how the system decides, so it is kept
+    out of every behavioural metric and counted on its own."""
+    return answer.reason == "model_unavailable"
+
+
 async def score_item(
     item: DevItem,
     answer: Answer,
@@ -69,6 +75,8 @@ async def score_item(
     judge: Judge | None,
     k: int,
 ) -> tuple[dict[str, float], list[str]]:
+    if _model_failed(answer):
+        return {}, ["model_unavailable"]
     metrics: dict[str, float] = {"refused": float(answer.refused)}
     errors: list[str] = []
     if retrieved is not None and item.answerable:
@@ -125,16 +133,18 @@ async def run_system(
         metrics, errors = await score_item(
             item, answer, retrieved=retrieved[item.id] if retrieved else None, judge=judge, k=k
         )
-        if robustness:
+        if robustness and not _model_failed(answer):
             again = [await asker.ask(item.question) for _ in range(repeats - 1)]
-            metrics["repeat_agreement"] = agreement(answer, again)
-            if metrics["repeat_agreement"] < 1.0:
-                errors.append("unstable_repeat")
-            if item.paraphrases:
-                reworded = [await asker.ask(p) for p in item.paraphrases]
-                metrics["paraphrase_agreement"] = agreement(answer, reworded)
-                if metrics["paraphrase_agreement"] < 1.0:
-                    errors.append("unstable_paraphrase")
+            reworded = [await asker.ask(p) for p in item.paraphrases]
+            for key, others, error in (
+                ("repeat_agreement", again, "unstable_repeat"),
+                ("paraphrase_agreement", reworded, "unstable_paraphrase"),
+            ):
+                usable = [o for o in others if not _model_failed(o)]
+                if usable:
+                    metrics[key] = agreement(answer, usable)
+                    if metrics[key] < 1.0:
+                        errors.append(error)
         results.append(
             ItemResult(name, item.id, item.question, item.answerable, answer, metrics, errors)
         )
@@ -153,16 +163,20 @@ def summarize(results: Sequence[ItemResult]) -> dict[str, dict[str, float]]:
                 if key != "refused":
                     values[key].append(value)
         summary = {key: fmean(v) for key, v in values.items()}
-        answerable = [r for r in rows if r.answerable]
-        unanswerable = [r for r in rows if not r.answerable]
+        scored = [r for r in rows if not _model_failed(r.answer)]
+        summary["model_unavailable"] = len(rows) - len(scored)
+        answerable = [r for r in scored if r.answerable]
+        unanswerable = [r for r in scored if not r.answerable]
         refused_ok = sum(1 for r in unanswerable if r.answer.refused)
-        refused_all = sum(1 for r in rows if r.answer.refused)
-        summary["refusal_precision"] = refused_ok / refused_all if refused_all else 0.0
-        summary["refusal_recall"] = refused_ok / len(unanswerable) if unanswerable else 0.0
+        refused_all = sum(1 for r in scored if r.answer.refused)
+        # An undefined ratio is left out rather than reported as 0.
+        if refused_all:
+            summary["refusal_precision"] = refused_ok / refused_all
+        if unanswerable:
+            summary["refusal_recall"] = refused_ok / len(unanswerable)
+            summary["answered_unanswerable_rate"] = 1.0 - summary["refusal_recall"]
         if answerable:
             false_refusals = sum(1 for r in answerable if r.answer.refused)
             summary["false_refusal_rate"] = false_refusals / len(answerable)
-        if unanswerable:
-            summary["answered_unanswerable_rate"] = 1.0 - summary["refusal_recall"]
         table[system] = summary
     return table

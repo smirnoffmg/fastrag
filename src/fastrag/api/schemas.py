@@ -1,10 +1,13 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, StringConstraints
+
+# One limit for every entry point: HTTP and MCP.
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 class AskIn(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
+    question: Question
 
 
 class CitationOut(BaseModel):

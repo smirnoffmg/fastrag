@@ -26,6 +26,10 @@ EMBED_BATCH = 16
 log = logging.getLogger(__name__)
 
 
+class EmptyDataset(ValueError):
+    """Nothing to index. Publishing would swap the working index for an empty one."""
+
+
 @dataclass(frozen=True, slots=True)
 class BuildResult:
     version_dir: Path
@@ -54,6 +58,8 @@ def _next_version(index_dir: Path) -> Path:
 async def build_index(
     dataset: Path, index_dir: Path, chunking: ChunkingSettings, embedder: Embedder
 ) -> BuildResult:
+    if not await asyncio.to_thread(dataset.is_dir):
+        raise EmptyDataset(f"{dataset} is not a directory")
     errors: list[DocumentError] = []
     documents: list[Document] = []
     chunks: list[Chunk] = []
@@ -72,6 +78,8 @@ async def build_index(
             continue
         documents.append(doc)
         chunks.extend(doc_chunks)
+    if not documents:
+        raise EmptyDataset(f"no documents to index in {dataset} ({len(errors)} failed)")
 
     vectors: list[list[float]] = []
     for i in range(0, len(chunks), EMBED_BATCH):
@@ -113,8 +121,9 @@ def _publish(
 
 
 def load_index_or_empty(index_dir: Path) -> Index:
-    """An absent index serves as an empty one: the service starts, answers every
-    question with a refusal, and /ready reports it is not ready."""
+    """An absent index serves as an empty one: the service starts and /ready
+    reports it is not ready. Answers then come from external sources only, or
+    are refusals when those are off."""
     if not (index_dir / "current").exists():
         log.warning("no index in %s: serving an empty one", index_dir)
         return Index([], [])
@@ -122,7 +131,9 @@ def load_index_or_empty(index_dir: Path) -> Index:
 
 
 def load_index(index_dir: Path) -> Index:
-    current = index_dir / "current"
+    # Resolved once, so a rebuild that repoints `current` between the two reads
+    # cannot pair chunks of one version with vectors of another.
+    current = (index_dir / "current").resolve()
     with (current / "chunks.jsonl").open(encoding="utf-8") as f:
         chunks = [Chunk(**json.loads(line)) for line in f]
     vectors = json.loads((current / "vectors.json").read_text(encoding="utf-8"))

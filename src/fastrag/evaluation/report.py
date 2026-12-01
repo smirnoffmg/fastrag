@@ -19,14 +19,23 @@ ANSWER_COLUMNS = (
     "answered_unanswerable_rate",
     "repeat_agreement",
     "paraphrase_agreement",
+    "model_unavailable",
 )
+
+COUNT_COLUMNS = {"model_unavailable"}
+
+
+def _cell(scores: Mapping[str, float], column: str) -> str:
+    if column not in scores:
+        return "—"
+    return str(int(scores[column])) if column in COUNT_COLUMNS else f"{scores[column]:.3f}"
 
 
 def _table(rows: Mapping[str, Mapping[str, float]], columns: Sequence[str]) -> list[str]:
     used = [c for c in columns if any(c in r for r in rows.values())]
     lines = ["| система | " + " | ".join(used) + " |", "| --- |" + " --- |" * len(used)]
     for name, scores in rows.items():
-        cells = [f"{scores[c]:.3f}" if c in scores else "—" for c in used]
+        cells = [_cell(scores, c) for c in used]
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
     return lines
 

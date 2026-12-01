@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import aiohttp
@@ -13,7 +14,17 @@ from fastrag.app import services
 from fastrag.config import Settings, read_settings
 from fastrag.evaluate import evaluate, write_outputs
 from fastrag.evaluation.tracking import metric_names, run_params
-from fastrag.indexing.build import build_index
+from fastrag.indexing.build import EmptyDataset, build_index
+
+
+def _at_least(minimum: int) -> Callable[[str], int]:
+    def parse(text: str) -> int:
+        value = int(text)
+        if value < minimum:
+            raise argparse.ArgumentTypeError(f"must be at least {minimum}, got {value}")
+        return value
+
+    return parse
 
 
 async def _index(settings: Settings) -> int:
@@ -21,10 +32,19 @@ async def _index(settings: Settings) -> int:
         print("DATASET_PATH is not set", file=sys.stderr)
         return 2
     async with aiohttp.ClientSession() as session:
-        embedder = OllamaEmbedder(session, settings.embedder_url, settings.models.embedder)
-        result = await build_index(
-            settings.dataset_path, settings.index_dir, settings.chunking, embedder
+        embedder = OllamaEmbedder(
+            session,
+            settings.embedder_url,
+            settings.models.embedder,
+            timeout_s=settings.models.embedder_timeout_s,
         )
+        try:
+            result = await build_index(
+                settings.dataset_path, settings.index_dir, settings.chunking, embedder
+            )
+        except EmptyDataset as e:
+            print(f"index not published: {e}", file=sys.stderr)
+            return 1
     print(
         f"{result.documents} documents, {result.chunks} chunks, {len(result.errors)} errors"
         f" -> {result.version_dir}"
@@ -75,7 +95,7 @@ def main() -> None:
     ev = sub.add_parser("eval", help="compare the baseline and the final retrieval on a dev set")
     ev.add_argument("--dev", type=Path, required=True)
     ev.add_argument("--out", type=Path, default=Path("reports"))
-    ev.add_argument("-k", type=int, default=5)
+    ev.add_argument("-k", type=_at_least(1), default=5)
     ev.add_argument("--retrieval-only", action="store_true", help="skip answer evaluation")
     ev.add_argument(
         "--judge",
@@ -85,7 +105,12 @@ def main() -> None:
         metavar="MODEL",
         help="score answers with an LLM judge; MODEL defaults to the configured LLM",
     )
-    ev.add_argument("--repeats", type=int, default=2, help="asks per question for stability")
+    ev.add_argument(
+        "--repeats",
+        type=_at_least(1),
+        default=2,
+        help="asks per question for stability; 1 skips the repeat check",
+    )
     args = parser.parse_args()
 
     settings = read_settings(args.config, os.environ)

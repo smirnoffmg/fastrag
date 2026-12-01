@@ -8,6 +8,8 @@ against a fixed snapshot.
 import asyncio
 import hashlib
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,10 @@ RETRYABLE = {429, 500, 502, 503, 504}
 
 class _Retryable(Exception):
     pass
+
+
+class _Failed(Exception):
+    """Not worth repeating: the same request would get the same answer."""
 
 
 class MediaWikiSource:
@@ -57,13 +63,32 @@ class MediaWikiSource:
 
     async def search(self, query: str, k: int) -> list[Passage]:
         cached = self._cache_path(query)
-        if cached.exists():
-            payload = json.loads(cached.read_text(encoding="utf-8"))
-        else:
+        payload = self._read_cache(cached)
+        if payload is None:
             payload = await self._fetch(query)
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
-            cached.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            self._write_cache(cached, payload)
         return self._passages(payload)[:k]
+
+    @staticmethod
+    def _read_cache(path: Path) -> Any:
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except ValueError:
+            path.unlink(missing_ok=True)
+            return None
+
+    def _write_cache(self, path: Path, payload: Any) -> None:
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=self.cache_dir, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False)
+            os.replace(tmp, path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
 
     async def _fetch(self, query: str) -> Any:
         if not self.breaker.allow():
@@ -84,6 +109,9 @@ class MediaWikiSource:
         for attempt in range(self.retries + 1):
             try:
                 payload = await self._get(params)
+            except (_Failed, aiohttp.ClientResponseError, ValueError) as e:
+                self.breaker.record_failure(timeout=False)
+                raise SourceUnavailable(f"{type(e).__name__}: {e}") from e
             except (_Retryable, aiohttp.ClientError, TimeoutError) as e:
                 timeout = isinstance(e, TimeoutError)
                 if attempt == self.retries:
@@ -106,7 +134,15 @@ class MediaWikiSource:
             if resp.status in RETRYABLE:
                 raise _Retryable(f"HTTP {resp.status}")
             resp.raise_for_status()
-            return await resp.json()
+            payload = await resp.json()
+        # The API reports its errors (maxlag, ratelimited, bad parameters) in the
+        # body of an HTTP 200 reply, under "error" or "errors".
+        if not isinstance(payload, dict):
+            raise _Failed(f"unexpected reply {payload!r:.200}")
+        error = payload.get("error") or payload.get("errors")
+        if error:
+            raise _Failed(f"API error: {error!r:.200}")
+        return payload
 
     def _passages(self, payload: Any) -> list[Passage]:
         pages = sorted(payload.get("query", {}).get("pages", []), key=lambda p: p.get("index", 0))

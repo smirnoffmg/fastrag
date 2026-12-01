@@ -6,16 +6,16 @@ from collections import Counter
 from collections.abc import Sequence, Set
 
 from fastrag.domain import Answer
+from fastrag.generation.citations import LABEL_GROUP, labels_in
 
-_LABEL = re.compile(r"\[(S\d+)\]")
-_LEADING_LABELS = re.compile(r"^(?:\s*\[S\d+\])+")
+_LEADING_LABELS = re.compile(rf"^(?:\s*{LABEL_GROUP.pattern})+")
 _SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+([.!?…,;:])")
 _WORD = re.compile(r"\w+")
 
 
 def _clean(text: str) -> str:
-    return _SPACE_BEFORE_PUNCT.sub(r"\1", " ".join(_LABEL.sub("", text).split())).strip()
+    return _SPACE_BEFORE_PUNCT.sub(r"\1", " ".join(LABEL_GROUP.sub("", text).split())).strip()
 
 
 def sentence_labels(text: str) -> list[tuple[str, list[str]]]:
@@ -28,10 +28,10 @@ def sentence_labels(text: str) -> list[tuple[str, list[str]]]:
     for piece in _SENTENCE_END.split(text.strip()):
         lead = _LEADING_LABELS.match(piece)
         if lead and out:
-            out[-1][1].extend(_LABEL.findall(lead.group(0)))
+            out[-1][1].extend(labels_in(lead.group(0)))
             piece = piece[lead.end() :]
         sentence = _clean(piece)
-        labels = _LABEL.findall(piece)
+        labels = labels_in(piece)
         if sentence:
             out.append((sentence, labels))
         elif labels and out:

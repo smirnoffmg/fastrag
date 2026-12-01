@@ -6,9 +6,10 @@ carry only paths, endpoints and keys, so swapping Dataset A for Dataset B
 cannot change how the system decides.
 """
 
+import math
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,9 @@ class ModelSettings:
     embedder: str
     reranker: str
     llm: str
+    embedder_timeout_s: float
+    reranker_timeout_s: float
+    llm_timeout_s: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,28 +93,89 @@ class Settings:
     external_user_agent: str
 
 
+_AT_LEAST = {
+    "max_chars": 1,
+    "overlap_chars": 0,
+    "lexical_k": 1,
+    "dense_k": 1,
+    "rrf_k": 1,
+    "rerank_candidates": 1,
+    "rerank_chars": 1,
+    "context_k": 1,
+    "context_chars": 1,
+    "retries": 0,
+    "backoff_s": 0,
+    "breaker_failures": 1,
+    "breaker_reset_s": 0,
+    "limit": 1,
+}
+_POSITIVE = {"timeout_s", "deadline_s", "embedder_timeout_s", "reranker_timeout_s", "llm_timeout_s"}
+
+
+def _checked(where: str, name: str, kind: object, value: Any) -> Any:
+    if kind not in (bool, int, float, str):
+        return value
+    # bool is an int in Python, but `true` where a number belongs is a typo.
+    numeric = isinstance(value, int | float) and not isinstance(value, bool)
+    ok = {
+        bool: isinstance(value, bool),
+        int: numeric and isinstance(value, int),
+        float: numeric and math.isfinite(value),
+        str: isinstance(value, str),
+    }[kind]
+    if not ok:
+        name_of = getattr(kind, "__name__", str(kind))
+        raise ConfigError(f"config.toml [{where}] {name}: expected {name_of}, got {value!r}")
+    if name in _AT_LEAST and value < _AT_LEAST[name]:
+        raise ConfigError(
+            f"config.toml [{where}] {name}: must be >= {_AT_LEAST[name]}, got {value}"
+        )
+    if name in _POSITIVE and value <= 0:
+        raise ConfigError(f"config.toml [{where}] {name}: must be > 0, got {value}")
+    return float(value) if kind is float else value
+
+
+def _build[T](cls: type[T], where: str, values: Mapping[str, Any]) -> T:
+    try:
+        obj = cls(**values)
+    except TypeError as e:
+        raise ConfigError(f"config.toml [{where}]: {e}") from e
+    return cls(
+        **{f.name: _checked(where, f.name, f.type, getattr(obj, f.name)) for f in fields(obj)}  # type: ignore[arg-type]
+    )
+
+
 def _section[T](raw: Mapping[str, Any], name: str, cls: type[T]) -> T:
     if name not in raw:
         raise ConfigError(f"config.toml: missing section [{name}]")
-    try:
-        return cls(**raw[name])
-    except TypeError as e:
-        raise ConfigError(f"config.toml [{name}]: {e}") from e
+    return _build(cls, name, raw[name])
+
+
+def _worst_case_s(s: ExternalSourceSettings) -> float:
+    """Every attempt timing out, plus the backoff that doubles between attempts."""
+    return s.timeout_s * (s.retries + 1) + s.backoff_s * (2.0**s.retries - 1)
 
 
 def _external(raw: Mapping[str, Any]) -> ExternalSettings:
     if "external" not in raw:
         raise ConfigError("config.toml: missing section [external]")
     section = dict(raw["external"])
-    try:
-        sources = tuple(ExternalSourceSettings(**s) for s in section.pop("sources", []))
-        external = ExternalSettings(sources=sources, **section)
-    except TypeError as e:
-        raise ConfigError(f"config.toml [external]: {e}") from e
+    sources = tuple(
+        _build(ExternalSourceSettings, "external.sources", s) for s in section.pop("sources", [])
+    )
+    external = _build(ExternalSettings, "external", {**section, "sources": sources})
     names = [s.name for s in sources]
     duplicates = sorted({n for n in names if names.count(n) > 1})
     if duplicates:
         raise ConfigError(f"config.toml [external]: duplicate source names {duplicates}")
+    # A source cancelled by the deadline mid-retry never reports its own failure
+    # reason; its retries must be able to finish first.
+    for s in sources if external.enabled else ():
+        if _worst_case_s(s) >= external.deadline_s:
+            raise ConfigError(
+                f"config.toml [external.sources] {s.name}: attempts and backoff take up to"
+                f" {_worst_case_s(s):.1f} s, not under deadline_s = {external.deadline_s:.1f}"
+            )
     return external
 
 

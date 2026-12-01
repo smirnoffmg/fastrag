@@ -84,3 +84,8 @@ def test_tokens_are_stemmed_by_script() -> None:
     from fastrag.retrieval.lexical import tokenize
 
     assert tokenize("Отпуском documents BM25") == ["отпуск", "document", "bm25"]
+
+
+def test_bm25_over_chunks_without_words_finds_nothing() -> None:
+    bm25 = BM25([Chunk("a#0", "a", "", "", "— … —")])
+    assert bm25.search("отпуск", 5) == []

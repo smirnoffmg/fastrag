@@ -77,3 +77,19 @@ async def test_all_down_gives_no_passages_and_does_not_call_the_reranker() -> No
     result = await s.search("q", 5)
     assert result.passages == []
     assert result.status == {"a": "unavailable", "b": "unavailable"}
+
+
+@pytest.mark.anyio
+async def test_missed_deadline_is_recorded_by_the_source_breaker() -> None:
+    from fastrag.sources.breaker import CircuitBreaker
+
+    breaker = CircuitBreaker(failure_threshold=1, reset_after=30.0)
+    s = ExternalSources(
+        {"slow": Slow()},
+        LengthReranker(),
+        deadline_s=0.05,
+        rerank_chars=1500,
+        breakers={"slow": breaker},
+    )
+    await s.search("q", 5)
+    assert breaker.snapshot() == {"state": "open", "timeouts": 1, "errors": 0}

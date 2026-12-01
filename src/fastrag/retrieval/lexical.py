@@ -42,7 +42,8 @@ class BM25:
         terms = set(tokenize(query))
         scored: list[tuple[float, str]] = []
         for cid, tf, length in zip(self.ids, self.tfs, self.lengths, strict=True):
-            norm = self.k1 * (1 - self.b + self.b * length / self.avg_len)
+            relative = length / self.avg_len if self.avg_len else 0.0
+            norm = self.k1 * (1 - self.b + self.b * relative)
             s = sum(self.idf[t] * tf[t] * (self.k1 + 1) / (norm + tf[t]) for t in terms if t in tf)
             if s > 0:
                 scored.append((s, cid))

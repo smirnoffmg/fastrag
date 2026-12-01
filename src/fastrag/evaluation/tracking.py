@@ -1,7 +1,8 @@
 """What an evaluation run records in the experiment journal.
 
 Params are the frozen config plus the dataset and index version, so two runs
-can be told apart by what changed. Keys and endpoints are never logged.
+can be told apart by what changed. Keys and endpoints (model URLs, source
+base_url) are never logged.
 """
 
 import re
@@ -47,7 +48,7 @@ def run_params(settings: Settings, index_version: str) -> dict[str, str]:
     }
     for source in settings.external.sources:
         for key, value in asdict(source).items():
-            if key != "name":
+            if key not in ("name", "base_url"):
                 params[f"external.sources.{source.name}.{key}"] = str(value)
     params["dataset_path"] = str(settings.dataset_path or "")
     params["index_version"] = index_version

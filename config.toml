@@ -25,6 +25,11 @@ embedder = "bge-m3"
 reranker = "bge-reranker-v2-m3"
 # Development default from the local ollama; the team picks the final model before freeze.
 llm = "qwen2.5:7b"
+# A model that has not answered by then counts as unavailable: /ask refuses with
+# 503 instead of holding the request. Embedding also runs in batches of 16 while indexing.
+embedder_timeout_s = 60.0
+reranker_timeout_s = 15.0
+llm_timeout_s = 60.0
 
 [generation]
 context_chars = 8000
@@ -32,7 +37,8 @@ context_chars = 8000
 [external]
 enabled = true
 # Sources are queried in parallel; one that has not answered by the deadline
-# counts as unavailable. Keep timeout_s * (retries + 1) + backoff under it.
+# counts as unavailable. Each source's worst case, timeout_s * (retries + 1) plus
+# backoff_s doubling between attempts, must stay under it: config loading checks this.
 deadline_s = 5.0
 
 [[external.sources]]

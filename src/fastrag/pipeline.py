@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Protocol, TypeVar
 
-from fastrag.domain import Answer, Citation, Passage, SourceStatus
+from fastrag.domain import Answer, Citation, Passage, RefusalReason, SourceStatus
 from fastrag.gate import has_evidence
 from fastrag.generation.citations import check_citations
 from fastrag.generation.llm import LLM
@@ -26,8 +26,8 @@ class ExternalSearch(Protocol):
     async def search(self, query: str, k: int) -> ExternalResult: ...
 
 
-def _refusal(reason: str, external: Status, evidence: tuple[Passage, ...] = ()) -> Answer:
-    return Answer("", (), True, reason, external, evidence)  # type: ignore[arg-type]
+def _refusal(reason: RefusalReason, external: Status, evidence: tuple[Passage, ...] = ()) -> Answer:
+    return Answer("", (), True, reason, external, evidence)
 
 
 class AnswerPipeline:
@@ -93,14 +93,15 @@ class AnswerPipeline:
         return [p for p in passages if p.score >= self.threshold]
 
     async def ask(self, question: str) -> Answer:
+        external: Status = {}
         try:
-            return await self._ask(question)
+            evidence, external = await self._evidence(question)
+            return await self._answer(question, evidence, external)
         except ModelUnavailable as e:
             log.error("model unavailable: %s", e)
-            return _refusal("model_unavailable", {})
+            return _refusal("model_unavailable", external)
 
-    async def _ask(self, question: str) -> Answer:
-        evidence, external = await self._evidence(question)
+    async def _answer(self, question: str, evidence: list[Passage], external: Status) -> Answer:
         if not evidence:
             return _refusal("insufficient_evidence", external)
         prompt = build_prompt(question, evidence, self.context_chars)
@@ -110,8 +111,10 @@ class AnswerPipeline:
             reply = (await self.llm.complete(prompt)).strip()
         if reply == NO_ANSWER or reply.startswith(NO_ANSWER):
             return _refusal("insufficient_evidence", external, given)
-        valid, _ = check_citations(reply, prompt.labels)
-        if not valid:
+        valid, invalid = check_citations(reply, prompt.labels)
+        # A label the model was not given is either invented or planted by a
+        # fragment; either way the answer cannot be traced to its sources.
+        if not valid or invalid:
             return _refusal("no_valid_citations", external, given)
         return Answer(reply, _citations(valid, evidence), False, None, external, given)
 

@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from fastrag.domain import Passage, SourceStatus
 from fastrag.ports import Reranker, Source
+from fastrag.sources.breaker import CircuitBreaker
 
 log = logging.getLogger(__name__)
 
@@ -34,8 +35,11 @@ class ExternalSources:
         *,
         deadline_s: float,
         rerank_chars: int,
+        breakers: Mapping[str, CircuitBreaker] | None = None,
     ) -> None:
         self.sources = dict(sources)
+        # A cancelled source cannot record its own timeout, so the deadline does it.
+        self.breakers = dict(breakers or {})
         self.reranker = reranker
         self.deadline_s = deadline_s
         self.rerank_chars = rerank_chars
@@ -58,6 +62,8 @@ class ExternalSources:
         for name, task in tasks.items():
             if task.cancelled():
                 log.warning("external source %s missed the %.1f s deadline", name, self.deadline_s)
+                if name in self.breakers:
+                    self.breakers[name].record_failure(timeout=True)
                 status[name] = "unavailable"
             elif (error := task.exception()) is not None:
                 log.warning("external source %s failed: %s", name, error)

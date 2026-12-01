@@ -25,6 +25,10 @@ SourceFactory = Callable[
 ]
 
 
+def _has_contact(user_agent: str) -> bool:
+    return "@" in user_agent or "http://" in user_agent or "https://" in user_agent
+
+
 def mediawiki(
     s: ExternalSourceSettings,
     session: aiohttp.ClientSession,
@@ -32,6 +36,11 @@ def mediawiki(
     cache: Path,
     user_agent: str,
 ) -> Source:
+    if not _has_contact(user_agent):
+        raise ValueError(
+            f"external source {s.name}: EXTERNAL_USER_AGENT {user_agent!r} has no contact;"
+            " Wikimedia answers such clients with HTTP 403"
+        )
     return MediaWikiSource(
         s.name,
         session,
@@ -58,7 +67,12 @@ def local_retriever(
     retriever = HybridRetriever(
         index.chunks,
         index.vectors,
-        OllamaEmbedder(session, settings.embedder_url, settings.models.embedder),
+        OllamaEmbedder(
+            session,
+            settings.embedder_url,
+            settings.models.embedder,
+            timeout_s=settings.models.embedder_timeout_s,
+        ),
         reranker,
         lexical_k=r.lexical_k,
         dense_k=r.dense_k,
@@ -81,19 +95,33 @@ def external_sources(
         factory = SOURCE_KINDS.get(s.kind)
         if factory is None:
             raise ValueError(f"external source {s.name}: unknown kind {s.kind!r}")
-        breakers[s.name] = CircuitBreaker(s.breaker_failures, s.breaker_reset_s)
+        breakers[s.name] = CircuitBreaker(s.breaker_failures, s.breaker_reset_s, name=s.name)
         sources[s.name] = factory(
             s, session, breakers[s.name], settings.cache_dir, settings.external_user_agent
         )
     composite = ExternalSources(
-        sources, reranker, deadline_s=ext.deadline_s, rerank_chars=settings.retrieval.rerank_chars
+        sources,
+        reranker,
+        deadline_s=ext.deadline_s,
+        rerank_chars=settings.retrieval.rerank_chars,
+        breakers=breakers,
     )
     return composite, breakers
 
 
 def chat_llm(settings: Settings, session: aiohttp.ClientSession) -> ChatCompletionsLLM:
     return ChatCompletionsLLM(
-        session, settings.llm_base_url, settings.models.llm, settings.llm_api_key
+        session,
+        settings.llm_base_url,
+        settings.models.llm,
+        settings.llm_api_key,
+        timeout_s=settings.models.llm_timeout_s,
+    )
+
+
+def reranker(settings: Settings, session: aiohttp.ClientSession) -> LlamaServerReranker:
+    return LlamaServerReranker(
+        session, settings.reranker_url, timeout_s=settings.models.reranker_timeout_s
     )
 
 
@@ -133,8 +161,8 @@ def baseline_pipeline(settings: Settings, retriever: HybridRetriever, llm: LLM) 
 @asynccontextmanager
 async def services(settings: Settings, observe: Observer) -> AsyncIterator[Services]:
     async with aiohttp.ClientSession() as session:
-        reranker = LlamaServerReranker(session, settings.reranker_url)
-        local, chunks = local_retriever(settings, session, reranker)
-        external, breakers = external_sources(settings, session, reranker)
+        rerank = reranker(settings, session)
+        local, chunks = local_retriever(settings, session, rerank)
+        external, breakers = external_sources(settings, session, rerank)
         pipeline = answer_pipeline(settings, local, external, chat_llm(settings, session), observe)
         yield Services(pipeline, breakers, chunks)

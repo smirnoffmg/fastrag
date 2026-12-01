@@ -58,3 +58,17 @@ def test_unknown_extension_is_unsupported(tmp_path: Path) -> None:
     p.write_bytes(b"1")
     with pytest.raises(UnsupportedFormat):
         load_file(p)
+
+
+def test_hash_without_a_space_before_it_belongs_to_the_heading(tmp_path: Path) -> None:
+    p = tmp_path / "a.md"
+    p.write_text("# Язык C#\nТекст.\n## Итоги ##\nЕщё.\n", encoding="utf-8")
+    assert [s.locator for s in load_file(p)] == ["Язык C#", "Язык C# > Итоги"]
+
+
+def test_hash_lines_inside_code_fences_are_not_headings(tmp_path: Path) -> None:
+    p = tmp_path / "a.md"
+    p.write_text("# Сборка\n```bash\n# установить\nmake\n```\n~~~\n# ещё\n~~~\n", encoding="utf-8")
+    [section] = load_file(p)
+    assert section.locator == "Сборка"
+    assert "# установить" in section.text and "# ещё" in section.text

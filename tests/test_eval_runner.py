@@ -110,3 +110,60 @@ async def test_paraphrases_and_repeats_measure_stability() -> None:
     assert r.metrics["repeat_agreement"] == 1.0
     assert "unstable_paraphrase" in r.errors
     assert asker.asked.count("Сколько дней отпуск?") == 2
+
+
+UNAVAILABLE = Answer("", (), True, "model_unavailable", {}, ())
+
+
+@pytest.mark.anyio
+async def test_model_failure_is_kept_out_of_refusal_metrics() -> None:
+    asker = Asker(
+        {
+            "Сколько дней отпуск?": answered("28 календарных дней [S1].", "vac.md"),
+            "Курс биткоина?": UNAVAILABLE,
+            "Суточные?": UNAVAILABLE,
+        }
+    )
+    results = await run_system("final", asker, ITEMS, judge=None, retrieved=None, k=5)
+    by_id = {r.item_id: r for r in results}
+    assert by_id["q2"].errors == ["model_unavailable"]
+    assert by_id["q3"].errors == ["model_unavailable"]
+
+    s = summarize(results)["final"]
+    assert s["model_unavailable"] == 2
+    assert "refusal_recall" not in s
+    assert "answered_unanswerable_rate" not in s
+    assert s["false_refusal_rate"] == 0.0
+
+
+@pytest.mark.anyio
+async def test_refusal_scores_are_absent_when_they_are_undefined() -> None:
+    asker = Asker({"Сколько дней отпуск?": answered("28 календарных дней [S1].", "vac.md")})
+    [r] = await run_system("final", asker, ITEMS[:1], judge=None, retrieved=None, k=5)
+    s = summarize([r])["final"]
+    assert "refusal_recall" not in s
+    assert "refusal_precision" not in s
+    assert s["model_unavailable"] == 0
+
+
+@pytest.mark.anyio
+async def test_single_run_reports_no_repeat_agreement() -> None:
+    asker = Asker({"Сколько дней отпуск?": answered("28 дней [S1].", "vac.md")})
+    [r] = await run_system(
+        "final", asker, ITEMS[:1], judge=None, retrieved=None, k=5, repeats=1, robustness=True
+    )
+    assert "repeat_agreement" not in r.metrics
+
+
+@pytest.mark.anyio
+async def test_repeat_that_hit_a_model_failure_is_not_counted_as_instability() -> None:
+    class Flaky(Asker):
+        async def ask(self, question: str) -> Answer:
+            self.asked.append(question)
+            return answered("28 дней [S1].", "vac.md") if len(self.asked) == 1 else UNAVAILABLE
+
+    [r] = await run_system(
+        "final", Flaky({}), ITEMS[:1], judge=None, retrieved=None, k=5, repeats=2, robustness=True
+    )
+    assert "repeat_agreement" not in r.metrics
+    assert "unstable_repeat" not in r.errors

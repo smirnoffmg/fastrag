@@ -21,3 +21,9 @@ def test_run_params_carry_frozen_config_and_never_the_key() -> None:
     assert params["dataset_path"] == "/data/a"
     assert params["index_version"] == "v1"
     assert "secret" not in params.values()
+
+
+def test_run_params_leave_out_endpoints() -> None:
+    params = run_params(load_settings(TOML, {}), index_version="v1")
+    assert not any("wikipedia.org" in v or "example.org" in v for v in params.values())
+    assert params["external.sources.wikipedia.limit"] == "3"

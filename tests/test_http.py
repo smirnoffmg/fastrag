@@ -125,3 +125,16 @@ async def test_ready_is_503_on_an_empty_index() -> None:
     status, body = await call(create_app(empty), "GET", "/ready")
     assert status == 503
     assert body == {"ready": False, "chunks": 0}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("body", [{"question": "   "}, {"question": "x" * 2001}])
+async def test_blank_or_overlong_question_is_rejected(body: dict[str, str]) -> None:
+    status, _ = await call(create_app(fake_services), "POST", "/ask", body)
+    assert status == 422
+
+
+@pytest.mark.anyio
+async def test_overlong_search_query_is_rejected() -> None:
+    status, _ = await call(create_app(fake_services), "GET", "/search?q=" + "x" * 2001)
+    assert status == 422

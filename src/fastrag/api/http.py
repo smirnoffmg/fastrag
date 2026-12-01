@@ -4,13 +4,13 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import asdict, dataclass
 from typing import Any, Protocol
 
-from fastapi import FastAPI, Query, Request, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastmcp.utilities.lifespan import combine_lifespans
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
 
 from fastrag.api.mcp import build_mcp
-from fastrag.api.schemas import AnswerOut, AskIn, CitationOut, PassageOut
+from fastrag.api.schemas import AnswerOut, AskIn, CitationOut, PassageOut, Question
 from fastrag.domain import Answer, Passage
 from fastrag.observability import BreakerCollector, make_metrics
 from fastrag.pipeline import Observer
@@ -54,7 +54,7 @@ def create_app(services: ServicesFactory, registry: CollectorRegistry | None = N
     def current() -> Services:
         return holder["services"]
 
-    mcp_app = build_mcp(current).http_app(path="/")
+    mcp_app = build_mcp(current, metrics.observe_answer).http_app(path="/")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -96,7 +96,7 @@ def create_app(services: ServicesFactory, registry: CollectorRegistry | None = N
         return JSONResponse(answer_out(answer).model_dump(), status_code=status)
 
     @app.get("/search")
-    async def search(q: str = Query(min_length=1)) -> list[PassageOut]:
+    async def search(q: Question) -> list[PassageOut]:
         return [passage_out(p) for p in await current().pipeline.search(q)]
 
     @app.get("/health")

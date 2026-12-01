@@ -6,6 +6,7 @@ is placed inside delimiters it cannot close. The prompt alone does not stop
 indirect injection (Greshake et al.); citation checking is the second line.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -30,8 +31,11 @@ class Prompt:
     labels: dict[str, str]
 
 
+_DELIMITER = re.compile(r"<(?=/?fragment)", re.IGNORECASE)
+
+
 def _escape(text: str) -> str:
-    return text.replace("<fragment", "&lt;fragment").replace("</fragment", "&lt;/fragment")
+    return _DELIMITER.sub("&lt;", text)
 
 
 def build_prompt(question: str, passages: Sequence[Passage], context_chars: int) -> Prompt:

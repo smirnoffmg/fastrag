@@ -56,7 +56,7 @@ curl -s localhost:8000/ask -H 'content-type: application/json' -d '{"question": 
 
 Источники перечислены в `config.toml` блоками `[[external.sources]]`; сайт на MediaWiki подключается одним блоком. Все включённые источники опрашиваются на каждый вопрос одновременно с локальным поиском, с общим дедлайном `deadline_s`. Фрагменты сливаются в одну выдачу по скору реранкера. Упавший источник выпадает из выдачи, остальные отвечают. Состояние каждого видно в поле `external` ответа и в `/health`.
 
-Wikimedia отвечает 403 автоматическому клиенту без контакта в User-Agent. Контакт команды задаётся в `.env`:
+Wikimedia отвечает 403 автоматическому клиенту без контакта в User-Agent. Контакт команды задаётся в `.env`; без адреса сайта или почты в нём сервис с включёнными внешними источниками не стартует:
 
 ```sh
 EXTERNAL_USER_AGENT="fastrag/0.1 (https://сайт-или-репозиторий; почта-команды)"
@@ -71,6 +71,8 @@ DATASET_PATH=/path/to/dataset-b INDEX_DIR=index-b uv run fastrag index
 INDEX_DIR=index-b uv run fastrag serve
 ```
 
+Если папки `DATASET_PATH` нет или в ней не нашлось ни одного документа, индексация завершается с кодом 1 и рабочий индекс не трогает.
+
 ## Оценка
 
 ```sh
@@ -80,7 +82,7 @@ uv run fastrag eval --dev dev.jsonl --judge qwen2.5:7b --repeats 3
 uv run fastrag eval --dev dev.jsonl --retrieval-only
 ```
 
-Формат dev-набора — JSON Lines, поля `answer` и `paraphrases` необязательны:
+Формат dev-набора — JSON Lines, поля `answer` и `paraphrases` необязательны. Набор читается строго: повтор `id` или поле не того типа (строка вместо списка, `"false"` вместо `false`) останавливают прогон с номером строки:
 
 ```json
 {"id": "q1", "question": "Сколько дней отпуска?", "relevant_docs": ["vacation.md"], "answerable": true,
@@ -96,7 +98,8 @@ uv run fastrag eval --dev dev.jsonl --retrieval-only
 | Ссылки на документы | `cited_doc_precision`, `cited_doc_recall` против `relevant_docs` | нет |
 | Утверждения | `citation_recall`, `citation_precision`, `unsupported_share`; `uncited_share` — доля предложений без ссылки | кроме `uncited_share` |
 | Отказы | `refusal_precision`, `refusal_recall`, `false_refusal_rate`, `answered_unanswerable_rate` | нет |
-| Устойчивость | `repeat_agreement`, `paraphrase_agreement`: то же решение с теми же документами | нет |
+| Устойчивость | `repeat_agreement`, `paraphrase_agreement`: то же решение с теми же документами; при `--repeats 1` повтор не проверяется | нет |
+| Сбои модели | `model_unavailable` — число вопросов, на которые модель не ответила; они не входят ни в одну метрику выше | нет |
 
 Результат в `reports/`: `eval.md` (таблицы и ошибки по категориям), `retrieval.json`, `answers.json`, `errors.jsonl` (каждый ошибочный случай целиком, для разбора). Если задан `MLFLOW_TRACKING_URI`, прогон с метриками и артефактами записывается в MLflow. Вердикты судьи перед защитой проверяют выборочно вручную.
 
@@ -106,7 +109,7 @@ uv run fastrag eval --dev dev.jsonl --retrieval-only
 
 ```sh
 cd docs/presentation
-make                                      # numbers.tex из reports/, диаграмма из docs/c4, PDF через XeLaTeX
+make DEV=/path/to/dev.jsonl              # numbers.tex из reports/, диаграмма из docs/c4, PDF через XeLaTeX
 make REPORTS=../../reports DEV=/path/to/dev.jsonl
 ```
 

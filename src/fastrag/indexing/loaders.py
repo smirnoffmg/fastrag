@@ -16,7 +16,9 @@ class UnsupportedFormat(ValueError):
 
 Loader = Callable[[bytes], list[Section]]
 
-_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+# CommonMark: a closing run of # counts only after a space, so "C#" keeps its #.
+_HEADING = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
+_FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 
 
 def load_text(raw: bytes) -> list[Section]:
@@ -34,8 +36,15 @@ def load_markdown(raw: bytes) -> list[Section]:
             sections.append(Section(" > ".join(path), body))
         lines.clear()
 
+    fence = ""
     for line in raw.decode("utf-8").splitlines():
-        m = _HEADING.match(line)
+        if f := _FENCE.match(line):
+            mark = f.group(1)
+            if not fence:
+                fence = mark
+            elif mark[0] == fence[0] and len(mark) >= len(fence):
+                fence = ""
+        m = None if fence or f else _HEADING.match(line)
         if m is None:
             lines.append(line)
             continue

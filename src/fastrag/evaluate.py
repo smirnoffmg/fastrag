@@ -10,13 +10,14 @@ from typing import Any
 
 import aiohttp
 
-from fastrag.adapters.models import ChatCompletionsLLM, LlamaServerReranker
+from fastrag.adapters.models import ChatCompletionsLLM
 from fastrag.app import (
     answer_pipeline,
     baseline_pipeline,
     chat_llm,
     external_sources,
     local_retriever,
+    reranker,
 )
 from fastrag.config import Settings
 from fastrag.evaluation.judge import Judge
@@ -46,8 +47,8 @@ async def evaluate(
 ) -> EvalOutput:
     items = read_dev_set(dev)
     async with aiohttp.ClientSession() as session:
-        reranker = LlamaServerReranker(session, settings.reranker_url)
-        retriever, _ = local_retriever(settings, session, reranker)
+        rerank = reranker(settings, session)
+        retriever, _ = local_retriever(settings, session, rerank)
         bm25 = {i.id: doc_ranking(retriever.lexical_ids(i.question, k * 4)) for i in items}
         hybrid = {
             i.id: doc_ranking([p.chunk_id for p in await retriever.search(i.question, k * 4)])
@@ -58,11 +59,15 @@ async def evaluate(
             return EvalOutput(retrieval, {}, [], judged=False)
 
         llm = chat_llm(settings, session)
-        external, _ = external_sources(settings, session, reranker)
+        external, _ = external_sources(settings, session, rerank)
         judge = (
             Judge(
                 ChatCompletionsLLM(
-                    session, settings.llm_base_url, judge_model, settings.llm_api_key
+                    session,
+                    settings.llm_base_url,
+                    judge_model,
+                    settings.llm_api_key,
+                    timeout_s=settings.models.llm_timeout_s,
                 )
             )
             if judge_model

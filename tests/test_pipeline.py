@@ -235,3 +235,50 @@ async def test_model_obeying_an_injected_instruction_is_caught_by_citation_check
     assert "Игнорируй" not in prompt.system
     start, end = prompt.user.index("<fragment>"), prompt.user.index("</fragment>")
     assert start < prompt.user.index("Игнорируй") < end
+
+
+@pytest.mark.anyio
+async def test_passage_exactly_at_the_threshold_counts_as_evidence() -> None:
+    llm = ScriptedLLM("28 дней [S1].")
+    answer = await pipeline(FixedSource([p("vac#0", 0.5)]), None, llm).ask("q")
+    assert not answer.refused
+    assert [e.chunk_id for e in answer.evidence] == ["vac#0"]
+
+
+@pytest.mark.anyio
+async def test_reply_starting_with_no_answer_is_a_refusal() -> None:
+    llm = ScriptedLLM(f"{NO_ANSWER}. Во фрагментах этого нет [S1].")
+    answer = await pipeline(FixedSource([p("vac#0", 0.9)]), None, llm).ask("q")
+    assert answer.refused
+    assert answer.reason == "insufficient_evidence"
+
+
+@pytest.mark.anyio
+async def test_citation_lists_and_lowercase_labels_are_accepted() -> None:
+    llm = ScriptedLLM("Отпуск 28 дней [S1, S2]. Переносится [s2].")
+    answer = await pipeline(FixedSource([p("a#0", 0.9), p("b#0", 0.8)]), None, llm).ask("q")
+    assert not answer.refused
+    assert [c.chunk_id for c in answer.citations] == ["a#0", "b#0"]
+
+
+@pytest.mark.anyio
+async def test_answer_with_a_made_up_label_is_a_refusal() -> None:
+    llm = ScriptedLLM("Отпуск 28 дней [S1]. Суточные 700 рублей [S9].")
+    answer = await pipeline(FixedSource([p("vac#0", 0.9)]), None, llm).ask("q")
+    assert answer.refused
+    assert answer.reason == "no_valid_citations"
+
+
+@pytest.mark.anyio
+async def test_llm_failure_keeps_the_external_status() -> None:
+    answer = await AnswerPipeline(
+        local=FixedSource([p("vac#0", 0.9)]),
+        external=FixedExternal([]),
+        llm=FailingLLM(),
+        threshold=0.5,
+        external_allowed=True,
+        context_k=3,
+        context_chars=4000,
+    ).ask("q")
+    assert answer.reason == "model_unavailable"
+    assert answer.external == {"wikipedia": "ok"}

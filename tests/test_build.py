@@ -56,3 +56,35 @@ def test_missing_index_loads_as_empty(tmp_path: Path) -> None:
 
     index = load_index_or_empty(tmp_path / "nothing")
     assert index.chunks == [] and index.vectors == []
+
+
+@pytest.mark.anyio
+async def test_missing_dataset_fails_and_keeps_the_current_index(tmp_path: Path) -> None:
+    from fastrag.indexing.build import EmptyDataset
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "a.txt").write_text("один", encoding="utf-8")
+    index_dir = tmp_path / "index"
+    await build_index(data, index_dir, ChunkingSettings(1600, 200), LengthEmbedder())
+    before = (index_dir / "current").resolve()
+
+    with pytest.raises(EmptyDataset, match="not a directory"):
+        await build_index(
+            tmp_path / "typo", index_dir, ChunkingSettings(1600, 200), LengthEmbedder()
+        )
+    assert (index_dir / "current").resolve() == before
+
+
+@pytest.mark.anyio
+async def test_dataset_without_usable_documents_is_not_published(tmp_path: Path) -> None:
+    from fastrag.indexing.build import EmptyDataset
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "img.xyz").write_bytes(b"1")
+    index_dir = tmp_path / "index"
+
+    with pytest.raises(EmptyDataset, match="no documents"):
+        await build_index(data, index_dir, ChunkingSettings(1600, 200), LengthEmbedder())
+    assert not (index_dir / "current").exists()

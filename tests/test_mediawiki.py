@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 
 import aiohttp
@@ -115,3 +116,67 @@ async def test_cached_answer_is_served_without_network(tmp_path: Path) -> None:
     async with aiohttp.ClientSession() as session:
         passages = await source(session, url, tmp_path).search("регламент", k=2)
     assert len(passages) == 2
+
+
+@pytest.mark.anyio
+async def test_api_error_in_a_200_reply_is_a_failure_and_is_not_cached(tmp_path: Path) -> None:
+    calls = 0
+
+    async def error(request: web.Request) -> web.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return web.json_response({"error": {"code": "maxlag", "info": "Waiting"}})
+        return web.json_response(PAYLOAD)
+
+    runner, url = await serve(error)
+    try:
+        async with aiohttp.ClientSession() as session:
+            src = source(session, url, tmp_path)
+            with pytest.raises(SourceUnavailable, match="maxlag"):
+                await src.search("q", k=2)
+            assert src.breaker.snapshot()["errors"] == 1
+            assert len(await src.search("q", k=2)) == 2
+    finally:
+        await runner.cleanup()
+    assert calls == 2
+
+
+@pytest.mark.anyio
+async def test_client_error_status_is_not_retried(tmp_path: Path) -> None:
+    calls = 0
+
+    async def forbidden(request: web.Request) -> web.Response:
+        nonlocal calls
+        calls += 1
+        return web.Response(status=403)
+
+    runner, url = await serve(forbidden)
+    try:
+        async with aiohttp.ClientSession() as session:
+            src = source(session, url, tmp_path, retries=2)
+            with pytest.raises(SourceUnavailable, match="403"):
+                await src.search("q", k=2)
+            assert src.breaker.snapshot()["errors"] == 1
+    finally:
+        await runner.cleanup()
+    assert calls == 1
+
+
+@pytest.mark.anyio
+async def test_corrupt_cache_entry_is_dropped_and_fetched_again(tmp_path: Path) -> None:
+    async def ok(request: web.Request) -> web.Response:
+        return web.json_response(PAYLOAD)
+
+    runner, url = await serve(ok)
+    try:
+        async with aiohttp.ClientSession() as session:
+            src = source(session, url, tmp_path)
+            src._cache_path("q").write_text('{"query": {"pa', encoding="utf-8")
+            passages = await src.search("q", k=2)
+    finally:
+        await runner.cleanup()
+    assert len(passages) == 2
+    assert json.loads(src._cache_path("q").read_text(encoding="utf-8")) == PAYLOAD
+    files = await asyncio.to_thread(lambda: [f.name for f in tmp_path.iterdir()])
+    assert files == [src._cache_path("q").name]
