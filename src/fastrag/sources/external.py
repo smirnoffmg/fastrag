@@ -64,7 +64,7 @@ class ExternalSources:
                 log.warning("external source %s missed the %.1f s deadline", name, self.deadline_s)
                 if name in self.breakers:
                     self.breakers[name].record_failure(timeout=True)
-                status[name] = "unavailable"
+                status[name] = "timeout"
             elif (error := task.exception()) is not None:
                 log.warning("external source %s failed: %s", name, error)
                 status[name] = "unavailable"

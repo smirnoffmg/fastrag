@@ -1,29 +1,69 @@
+"""Wire formats of the check contract (Case 4, «Единый минимальный контракт проверки»)."""
+
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 # One limit for every entry point: HTTP and MCP.
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+Mode = Literal["local_only", "local_plus_external"]
+AnswerStatus = Literal["answered", "insufficient_evidence", "error"]
+ExternalStatus = Literal["ok", "disabled", "unavailable", "timeout", "error"]
+SourceType = Literal["local", "external"]
+
+DEFAULT_TOP_K = 5
+MAX_TOP_K = 50
 
 
 class AskIn(BaseModel):
     question: Question
+    mode: Mode = "local_only"
+    top_k: int = Field(default=DEFAULT_TOP_K, ge=1, le=MAX_TOP_K)
 
 
-class CitationOut(BaseModel):
-    chunk_id: str
+class SourceOut(BaseModel):
     doc_id: str
-    title: str
-    locator: str
-    origin: Literal["local", "external"]
+    source_type: SourceType
+    excerpt: str
+    url: str | None
+
+
+class RetrievedOut(BaseModel):
+    doc_id: str
+    source_type: SourceType
+    rank: int
+    score: float
+    excerpt: str
+
+
+class ExternalSourceOut(BaseModel):
+    used: bool
+    status: ExternalStatus
 
 
 class AnswerOut(BaseModel):
+    status: AnswerStatus
     answer: str
-    citations: list[CitationOut]
-    refused: bool
-    reason: Literal["insufficient_evidence", "no_valid_citations", "model_unavailable"] | None
-    external: dict[str, Literal["ok", "unavailable", "not_used"]]
+    sources: list[SourceOut]
+    retrieved: list[RetrievedOut]
+    external_source: ExternalSourceOut
+    error_message: str | None = None
+
+
+class IndexIn(BaseModel):
+    data_dir: str | None = None
+
+
+class IndexOut(BaseModel):
+    status: Literal["ok"]
+    documents_indexed: int
+    chunks_indexed: int
+    elapsed_sec: float
+
+
+class ErrorOut(BaseModel):
+    status: Literal["error"]
+    error_message: str
 
 
 class PassageOut(BaseModel):
@@ -32,5 +72,5 @@ class PassageOut(BaseModel):
     title: str
     locator: str
     text: str
-    origin: Literal["local", "external"]
+    origin: SourceType
     score: float

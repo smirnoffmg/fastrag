@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Origin = Literal["local", "external"]
-SourceStatus = Literal["ok", "unavailable", "not_used"]
+SourceStatus = Literal["ok", "unavailable", "timeout", "not_used"]
 RefusalReason = Literal["insufficient_evidence", "no_valid_citations", "model_unavailable"]
 
 
@@ -59,3 +59,6 @@ class Answer:
     external: Mapping[str, SourceStatus]
     # Fragments given to the model, in label order: [S1] is evidence[0].
     evidence: tuple[Passage, ...] = ()
+    # Best candidates of the merged search, kept on refusals too: the checker
+    # computes HitRate@k from them.
+    retrieved: tuple[Passage, ...] = ()

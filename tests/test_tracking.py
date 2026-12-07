@@ -13,11 +13,11 @@ def test_metric_names_follow_mlflow_rules() -> None:
 
 
 def test_run_params_carry_frozen_config_and_never_the_key() -> None:
-    settings = load_settings(TOML, {"DATASET_PATH": "/data/a", "LLM_API_KEY": "secret"})
+    settings = load_settings(TOML, {"DATA_DIR": "/data/a", "LLM_API_KEY": "secret"})
     params = run_params(settings, index_version="v1")
     assert params["retrieval.rrf_k"] == "60"
     assert params["gate.threshold"] == "0.3"
-    assert params["models.reranker"] == "bge-reranker-v2-m3"
+    assert params["models.reranker"] == "BAAI/bge-reranker-v2-m3"
     assert params["dataset_path"] == "/data/a"
     assert params["index_version"] == "v1"
     assert "secret" not in params.values()

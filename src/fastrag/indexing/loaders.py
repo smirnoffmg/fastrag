@@ -3,9 +3,13 @@
 A new format is a new function in LOADERS; nothing else in the indexer changes.
 """
 
+import io
 import re
 from collections.abc import Callable
 from pathlib import Path
+
+import docx
+from docx.table import Table, _Cell
 
 from fastrag.domain import Section
 
@@ -57,9 +61,73 @@ def load_markdown(raw: bytes) -> list[Section]:
     return sections
 
 
+_DOCX_HEADING = re.compile(r"^(?:heading|заголовок)\s*(\d)$", re.IGNORECASE)
+
+
+def _cell_lines(cell: _Cell) -> list[str]:
+    lines: list[str] = []
+    for block in cell.iter_inner_content():
+        if isinstance(block, Table):
+            lines.extend(_table_lines(block))
+        elif text := block.text.strip():
+            lines.append(text)
+    return lines
+
+
+def _table_lines(table: Table) -> list[str]:
+    lines: list[str] = []
+    for row in table.rows:
+        # python-docx returns a merged cell once per grid column it spans.
+        unique = {id(c._tc): c for c in row.cells}.values()
+        cells = [" ".join(_cell_lines(c)) for c in unique]
+        if line := " | ".join(c for c in cells if c):
+            lines.append(line)
+    return lines
+
+
+def _docx_blocks(raw: bytes) -> list[tuple[int, str]]:
+    """(heading level, text) in document order; level 0 is body text."""
+    blocks: list[tuple[int, str]] = []
+    for block in docx.Document(io.BytesIO(raw)).iter_inner_content():
+        if isinstance(block, Table):
+            blocks.extend((0, line) for line in _table_lines(block))
+        elif text := block.text.strip():
+            m = _DOCX_HEADING.match(block.style.name if block.style else "")
+            blocks.append((int(m.group(1)) if m else 0, text))
+    return blocks
+
+
+def load_docx(raw: bytes) -> list[Section]:
+    try:
+        blocks = _docx_blocks(raw)
+    except Exception as e:
+        raise ValueError(f"not a valid docx: {type(e).__name__}: {e}") from e
+    sections: list[Section] = []
+    path: list[str] = []
+    lines: list[str] = []
+
+    def flush() -> None:
+        body = "\n".join(lines).strip()
+        if body:
+            sections.append(Section(" > ".join(path), body))
+        lines.clear()
+
+    for level, text in blocks:
+        if level == 0:
+            lines.append(text)
+            continue
+        flush()
+        del path[level - 1 :]
+        path.extend([""] * (level - 1 - len(path)))
+        path.append(text)
+    flush()
+    return sections
+
+
 LOADERS: dict[str, Loader] = {
     ".txt": load_text,
     ".md": load_markdown,
+    ".docx": load_docx,
 }
 
 

@@ -16,8 +16,8 @@ from fastrag.app import (
     baseline_pipeline,
     chat_llm,
     external_sources,
+    load_models,
     local_retriever,
-    reranker,
 )
 from fastrag.config import Settings
 from fastrag.evaluation.judge import Judge
@@ -47,8 +47,8 @@ async def evaluate(
 ) -> EvalOutput:
     items = read_dev_set(dev)
     async with aiohttp.ClientSession() as session:
-        rerank = reranker(settings, session)
-        retriever, _ = local_retriever(settings, session, rerank)
+        models = await load_models(settings, session)
+        retriever, _ = local_retriever(settings, models)
         bm25 = {i.id: doc_ranking(retriever.lexical_ids(i.question, k * 4)) for i in items}
         hybrid = {
             i.id: doc_ranking([p.chunk_id for p in await retriever.search(i.question, k * 4)])
@@ -59,7 +59,7 @@ async def evaluate(
             return EvalOutput(retrieval, {}, [], judged=False)
 
         llm = chat_llm(settings, session)
-        external, _ = external_sources(settings, session, rerank)
+        external, _ = external_sources(settings, session, models.reranker)
         judge = (
             Judge(
                 ChatCompletionsLLM(

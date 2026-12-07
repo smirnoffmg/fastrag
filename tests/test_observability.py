@@ -22,7 +22,7 @@ async def test_ask_is_counted_by_outcome_and_timed_by_route() -> None:
             "fastrag_answers_total",
             outcome="answered",
             reason="none",
-            external="not_used",
+            external="disabled",
         )
         == 1.0
     )
@@ -67,3 +67,4 @@ def test_external_summary_label() -> None:
     assert external_summary({"a": "ok", "b": "ok"}) == "ok"
     assert external_summary({"a": "ok", "b": "unavailable"}) == "partial"
     assert external_summary({"a": "unavailable"}) == "unavailable"
+    assert external_summary({"a": "timeout", "b": "unavailable"}) == "unavailable"

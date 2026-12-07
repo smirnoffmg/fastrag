@@ -10,7 +10,7 @@ System_Ext(llm, "LLM-провайдер")
 System_Ext(wiki, "Википедия, РуВики, …", "сайты на MediaWiki")
 
 Container_Boundary(api, "Сервис ответов") {
-    Component(http, "HTTP-слой", "HTTP API", "/ask, /search, /health, /ready; схема ответа: answer, citations, refused, reason, external")
+    Component(http, "HTTP-слой", "HTTP API", "/ask, /index, /search, /health; схема ответа: status, answer, sources, retrieved, external_source")
     Component(pipeline, "Конвейер ответа", "", "Локальный и внешний поиск одновременно → общая выдача по скору → гейт → генерация → проверка")
     Component(lexical, "Лексический поиск", "BM25", "Top-50; он же baseline")
     Component(dense, "Плотный поиск", "bge-m3", "Top-50 по косинусу")

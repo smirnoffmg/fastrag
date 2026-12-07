@@ -1,5 +1,5 @@
-# ollama and the reranker run on the host, outside Compose: on macOS a
-# containerised model server cannot reach the GPU.
+# ollama (generation and embeddings) runs outside Compose (LLM_BASE_URL); the
+# reranker runs inside the service on CPU, its weights cached in the fastrag-data volume.
 name: fastrag
 
 services:
@@ -9,13 +9,12 @@ services:
       - path: .env
         required: false
     environment:
-      DATASET_PATH: /data
-      EMBEDDER_URL: ${EMBEDDER_URL:-http://host.docker.internal:11434}
-      RERANKER_URL: ${RERANKER_URL:-http://host.docker.internal:8012}
+      DATA_DIR: /data
+      MODELS_DIR: /var/lib/fastrag/models
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
       MLFLOW_TRACKING_URI: http://mlflow:5000
     volumes:
-      - ${DATASET_PATH:-./data}:/data:ro
+      - ${DATA_DIR:-./data}:/data:ro
       - ${EVAL_DIR:-./eval}:/eval:ro
       - ./reports:/app/reports
       - fastrag-data:/var/lib/fastrag
@@ -24,7 +23,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 15s
       timeout: 3s
       retries: 3

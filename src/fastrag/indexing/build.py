@@ -43,11 +43,14 @@ class Index:
     chunks: list[Chunk]
     vectors: list[list[float]]
 
+    @property
+    def documents(self) -> int:
+        return len({c.doc_id for c in self.chunks})
 
-def _read_document(path: Path, root: Path) -> Document:
-    rel = path.relative_to(root).as_posix()
+
+def _read_document(path: Path) -> Document:
     sections = tuple(type(s)(s.locator, normalize(s.text)) for s in load_file(path))
-    return Document(id=rel, title=path.stem, sha256=sha256(path), sections=sections)
+    return Document(id=path.stem, title=path.stem, sha256=sha256(path), sections=sections)
 
 
 def _next_version(index_dir: Path) -> Path:
@@ -63,11 +66,15 @@ async def build_index(
     errors: list[DocumentError] = []
     documents: list[Document] = []
     chunks: list[Chunk] = []
+    seen: set[str] = set()
     for path in walk(dataset):
         rel = path.relative_to(dataset).as_posix()
         stage: Stage = "load"
+        if path.stem in seen:
+            errors.append(DocumentError(rel, stage, f"duplicate doc_id {path.stem!r}: skipped"))
+            continue
         try:
-            doc = _read_document(path, dataset)
+            doc = _read_document(path)
             stage = "chunk"
             doc_chunks = chunk_document(doc, chunking.max_chars, chunking.overlap_chars)
         except (OSError, ValueError) as e:
@@ -76,6 +83,7 @@ async def build_index(
         if not doc_chunks:
             errors.append(DocumentError(rel, "normalize", "no text after normalization"))
             continue
+        seen.add(doc.id)
         documents.append(doc)
         chunks.extend(doc_chunks)
     if not documents:

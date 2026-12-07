@@ -26,8 +26,13 @@ class ExternalSearch(Protocol):
     async def search(self, query: str, k: int) -> ExternalResult: ...
 
 
-def _refusal(reason: RefusalReason, external: Status, evidence: tuple[Passage, ...] = ()) -> Answer:
-    return Answer("", (), True, reason, external, evidence)
+def _refusal(
+    reason: RefusalReason,
+    external: Status,
+    retrieved: tuple[Passage, ...],
+    evidence: tuple[Passage, ...] = (),
+) -> Answer:
+    return Answer("", (), True, reason, external, evidence, retrieved)
 
 
 class AnswerPipeline:
@@ -68,55 +73,62 @@ class AnswerPipeline:
         with self._stage(name):
             return await work
 
-    async def _evidence(self, question: str) -> tuple[list[Passage], Status]:
+    async def _candidates(
+        self, question: str, k: int, external: bool
+    ) -> tuple[list[Passage], Status]:
         """Local and external sources are asked together on every question, and
         their fragments compete on the reranker's scale. Which fragments win is
         decided by score; the prompt tells the model to trust internal documents
         when the two disagree."""
-        status: Status = {}
-        external: list[Passage] = []
-        local_search = self._timed("local_search", self.local.search(question, self.context_k))
-        if self.external is None or not self.external_allowed:
-            local = await local_search
-        else:
-            external_search = self._timed(
-                "external_search", self.external.search(question, self.context_k)
-            )
-            local, result = await asyncio.gather(local_search, external_search)
-            external, status = result.passages, result.status
-        merged = sorted([*local, *external], key=lambda p: (-p.score, p.chunk_id))
+        local_search = self._timed("local_search", self.local.search(question, k))
+        if self.external is None or not self.external_allowed or not external:
+            return sorted(await local_search, key=lambda p: (-p.score, p.chunk_id)), {}
+        external_search = self._timed("external_search", self.external.search(question, k))
+        local, result = await asyncio.gather(local_search, external_search)
+        merged = sorted([*local, *result.passages], key=lambda p: (-p.score, p.chunk_id))
+        return merged, result.status
+
+    def _evidence(self, merged: Sequence[Passage]) -> list[Passage]:
         if not has_evidence(merged, self.threshold):
-            return [], status
-        return self._above_threshold(merged)[: self.context_k], status
+            return []
+        return [p for p in merged if p.score >= self.threshold][: self.context_k]
 
-    def _above_threshold(self, passages: Sequence[Passage]) -> list[Passage]:
-        return [p for p in passages if p.score >= self.threshold]
-
-    async def ask(self, question: str) -> Answer:
-        external: Status = {}
+    async def ask(
+        self, question: str, *, external: bool = True, top_k: int | None = None
+    ) -> Answer:
+        k = max(top_k or 0, self.context_k)
+        status: Status = {}
+        retrieved: tuple[Passage, ...] = ()
         try:
-            evidence, external = await self._evidence(question)
-            return await self._answer(question, evidence, external)
+            merged, status = await self._candidates(question, k, external)
+            retrieved = tuple(merged[:k])
+            return await self._answer(question, self._evidence(merged), status, retrieved)
         except ModelUnavailable as e:
             log.error("model unavailable: %s", e)
-            return _refusal("model_unavailable", external)
+            return _refusal("model_unavailable", status, retrieved)
 
-    async def _answer(self, question: str, evidence: list[Passage], external: Status) -> Answer:
+    async def _answer(
+        self,
+        question: str,
+        evidence: list[Passage],
+        external: Status,
+        retrieved: tuple[Passage, ...],
+    ) -> Answer:
         if not evidence:
-            return _refusal("insufficient_evidence", external)
+            return _refusal("insufficient_evidence", external, retrieved)
         prompt = build_prompt(question, evidence, self.context_chars)
         by_id = {p.chunk_id: p for p in evidence}
         given = tuple(by_id[cid] for cid in prompt.labels.values())
         with self._stage("generation"):
             reply = (await self.llm.complete(prompt)).strip()
         if reply == NO_ANSWER or reply.startswith(NO_ANSWER):
-            return _refusal("insufficient_evidence", external, given)
+            return _refusal("insufficient_evidence", external, retrieved, given)
         valid, invalid = check_citations(reply, prompt.labels)
         # A label the model was not given is either invented or planted by a
         # fragment; either way the answer cannot be traced to its sources.
         if not valid or invalid:
-            return _refusal("no_valid_citations", external, given)
-        return Answer(reply, _citations(valid, evidence), False, None, external, given)
+            return _refusal("no_valid_citations", external, retrieved, given)
+        return Answer(reply, _citations(valid, evidence), False, None, external, given, retrieved)
 
 
 def _citations(chunk_ids: Sequence[str], evidence: Sequence[Passage]) -> tuple[Citation, ...]:

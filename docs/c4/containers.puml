@@ -5,13 +5,13 @@ title fastrag — контейнеры
 
 Person(employee, "Сотрудник")
 Person(expert, "Эксперт базы знаний")
-System_Ext(dataset, "Набор документов", "DATASET_PATH")
+System_Ext(dataset, "Набор документов", "DATA_DIR")
 System_Ext(llm, "LLM-провайдер", "OpenAI-совместимый API")
 System_Ext(wiki, "Википедия / РуВики", "MediaWiki API")
-System_Ext(models, "Модели на хосте", "ollama: bge-m3 и LLM; llama-server: реранкер")
+System_Ext(models, "LLM", "OpenAI-совместимый API: генерация и эмбеддинги; реранкер работает внутри сервиса")
 
 System_Boundary(fastrag, "fastrag") {
-    Container(api, "Сервис ответов", "HTTP-сервис", "/ask, /search, /health, /ready; поиск, гейт отказа, генерация, проверка цитат")
+    Container(api, "Сервис ответов", "HTTP-сервис", "/ask, /index, /search, /health; поиск, гейт отказа, генерация, проверка цитат")
     Container(indexer, "Индексатор", "CLI", "Загрузка, нормализация, разбиение, BM25 и векторы; отчёт об ошибках документов")
     Container(eval, "Скрипт оценки", "CLI", "Прогон dev-набора: baseline против итога, поиск и ответы раздельно, устойчивость")
     ContainerDb(index, "Индекс", "файлы: index/vN/", "Фрагменты с локаторами, BM25, векторы bge-m3, манифест: хэши файлов и конфигурации")
@@ -31,6 +31,7 @@ Rel(indexer, index, "Собирает vN+1 и подменяет переиме�
 Rel(indexer, reports, "Пишет ошибки документов")
 Rel(api, index, "Читает при старте", "только чтение")
 Rel(api, config, "Читает")
+Rel(indexer, models, "Эмбеддинги", "HTTP")
 Rel(indexer, config, "Читает")
 Rel(api, llm, "Генерирует ответ, если LLM внешняя", "HTTPS")
 Rel(api, wiki, "Ищет по вопросу", "HTTPS, таймаут, circuit breaker")
@@ -42,8 +43,7 @@ Rel(prometheus, api, "Опрашивает /metrics", "HTTP")
 Rel(grafana, prometheus, "PromQL", "HTTP")
 Rel(expert, grafana, "Смотрит", "браузер")
 Rel(expert, mlflow, "Сравнивает прогоны", "браузер")
-Rel(api, models, "Эмбеддинги, реранкинг, генерация", "HTTP")
-Rel(indexer, models, "Эмбеддинги", "HTTP")
+Rel(api, models, "Генерация и эмбеддинги", "HTTP")
 
 SHOW_LEGEND()
 @enduml

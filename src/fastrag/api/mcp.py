@@ -1,9 +1,10 @@
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastmcp import FastMCP
+from pydantic import Field
 
-from fastrag.api.schemas import Question
+from fastrag.api.schemas import DEFAULT_TOP_K, MAX_TOP_K, Mode, Question
 from fastrag.domain import Answer
 
 if TYPE_CHECKING:
@@ -18,9 +19,16 @@ def build_mcp(
     mcp: FastMCP[Any] = FastMCP("fastrag")
 
     @mcp.tool
-    async def ask(question: Question) -> dict[str, Any]:
-        """Answer a question from the knowledge base with citations, or refuse."""
-        answer = await current().pipeline.ask(question)
+    async def ask(
+        question: Question,
+        mode: Mode = "local_only",
+        top_k: Annotated[int, Field(ge=1, le=MAX_TOP_K)] = DEFAULT_TOP_K,
+    ) -> dict[str, Any]:
+        """Answer a question from the knowledge base with sources, or report
+        insufficient evidence."""
+        answer = await current().pipeline.ask(
+            question, external=mode == "local_plus_external", top_k=top_k
+        )
         observe_answer(answer)
         return answer_out(answer).model_dump()
 

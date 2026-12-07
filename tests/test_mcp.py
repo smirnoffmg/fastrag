@@ -12,11 +12,14 @@ from tests.test_http import FakePipeline
 
 class RecordingPipeline(FakePipeline):
     def __init__(self) -> None:
+        super().__init__()
         self.questions: list[str] = []
 
-    async def ask(self, question: str) -> Answer:
+    async def ask(
+        self, question: str, *, external: bool = True, top_k: int | None = None
+    ) -> Answer:
         self.questions.append(question)
-        return await super().ask(question)
+        return await super().ask(question, external=external, top_k=top_k)
 
 
 def mcp_for(pipeline: RecordingPipeline, observed: list[Answer]) -> Any:
@@ -40,7 +43,7 @@ async def test_mcp_answers_are_counted_like_http_ones() -> None:
     async with Client(mcp_for(pipeline, observed)) as client:
         result = await client.call_tool("ask", {"question": "отпуск?"})
     assert result.structured_content is not None
-    assert result.structured_content["refused"] is False
+    assert result.structured_content["status"] == "answered"
     assert len(observed) == 1
 
 

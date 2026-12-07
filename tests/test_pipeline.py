@@ -282,3 +282,48 @@ async def test_llm_failure_keeps_the_external_status() -> None:
     ).ask("q")
     assert answer.reason == "model_unavailable"
     assert answer.external == {"wikipedia": "ok"}
+
+
+@pytest.mark.anyio
+async def test_retrieved_is_returned_on_a_refusal() -> None:
+    local = FixedSource([p("a#0", 0.2), p("b#0", 0.1), p("c#0", 0.05), p("d#0", 0.01)])
+    answer = await pipeline(local, None, ScriptedLLM("unused")).ask("q")
+    assert answer.refused and answer.reason == "insufficient_evidence"
+    assert [x.chunk_id for x in answer.retrieved] == ["a#0", "b#0", "c#0"]
+
+
+@pytest.mark.anyio
+async def test_top_k_above_context_k_widens_retrieved_but_not_the_prompt() -> None:
+    local = FixedSource([p(f"d{i}#0", 0.9 - i * 0.01) for i in range(6)])
+    llm = ScriptedLLM("ответ [S1].")
+    answer = await pipeline(local, None, llm).ask("q", top_k=5)
+    assert len(answer.retrieved) == 5
+    assert len(answer.evidence) == 3
+
+
+@pytest.mark.anyio
+async def test_retrieved_survives_an_unavailable_model() -> None:
+    class Down:
+        async def complete(self, prompt: Prompt) -> str:
+            raise ModelUnavailable("down")
+
+    answer = await pipeline(FixedSource([p("a#0", 0.9)]), None, Down()).ask("q")  # type: ignore[arg-type]
+    assert answer.reason == "model_unavailable"
+    assert [x.chunk_id for x in answer.retrieved] == ["a#0"]
+
+
+@pytest.mark.anyio
+async def test_a_request_can_leave_external_sources_out() -> None:
+    ext = FixedExternal([p("wikipedia:1", 0.95, "external")])
+    local = FixedSource([p("vac#0", 0.9)])
+    answer = await pipeline(local, ext, ScriptedLLM("28 дней [S1].")).ask("q", external=False)
+    assert ext.calls == 0
+    assert answer.external == {}
+    assert [c.chunk_id for c in answer.citations] == ["vac#0"]
+
+
+@pytest.mark.anyio
+async def test_deadline_miss_is_reported_as_timeout() -> None:
+    ext = FixedExternal([], {"wikipedia": "timeout"})
+    answer = await pipeline(FixedSource([p("vac#0", 0.9)]), ext, ScriptedLLM("x [S1].")).ask("q")
+    assert answer.external == {"wikipedia": "timeout"}

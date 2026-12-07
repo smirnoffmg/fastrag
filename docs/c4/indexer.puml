@@ -3,7 +3,7 @@
 
 title fastrag — компоненты индексатора
 
-System_Ext(dataset, "Набор документов", "DATASET_PATH")
+System_Ext(dataset, "Набор документов", "DATA_DIR")
 ContainerDb(index, "Индекс", "файлы: index/vN/")
 ContainerDb(reports, "Отчёты", "файлы")
 ContainerDb(config, "Конфигурация", "config.toml + .env")

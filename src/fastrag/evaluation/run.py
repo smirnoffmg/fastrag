@@ -5,6 +5,10 @@ or the model misused it (Huyen, AI Engineering, p. 266).
 Dev set: JSON Lines, one object per question:
 {"id": "q1", "question": "...", "relevant_docs": ["regl.md"], "answerable": true,
  "answer": "reference answer, optional", "paraphrases": ["optional rewording", "..."]}
+
+The check contract's question file is read too: expected_doc_ids is relevant_docs,
+expected_status ("answered" or "insufficient_evidence") is answerable, and
+reference_answer is answer; its other fields are ignored.
 """
 
 import json
@@ -14,7 +18,7 @@ from pathlib import Path
 from statistics import fmean
 from typing import Any
 
-from fastrag.evaluation.metrics import ndcg_at_k, recall_at_k, reciprocal_rank
+from fastrag.evaluation.metrics import hit_at_k, ndcg_at_k, recall_at_k, reciprocal_rank
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,17 +42,32 @@ def _strings(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
 
+_STATUS_ANSWERABLE = {"answered": True, "insufficient_evidence": False}
+
+
+def _answerable(raw: Mapping[str, Any]) -> bool:
+    if "expected_status" in raw and "answerable" not in raw:
+        status = raw["expected_status"]
+        if not isinstance(status, str) or status not in _STATUS_ANSWERABLE:
+            raise ValueError(f"field 'expected_status' has a wrong value {status!r}")
+        return _STATUS_ANSWERABLE[status]
+    return _field(raw, "answerable", True, lambda v: isinstance(v, bool))
+
+
 def _dev_item(raw: Any) -> DevItem:
     if not isinstance(raw, dict):
         raise ValueError("a line must be a JSON object")
     if "id" not in raw:
         raise ValueError("field 'id' is missing")
+    docs_key = "relevant_docs" if "relevant_docs" in raw else "expected_doc_ids"
+    answer_key = "answer" if "answer" in raw else "reference_answer"
+    reference = _field(raw, answer_key, None, lambda v: v is None or isinstance(v, str))
     return DevItem(
         _field(raw, "id", "", lambda v: isinstance(v, str) and v != ""),
         _field(raw, "question", "", lambda v: isinstance(v, str) and v.strip() != ""),
-        frozenset(_field(raw, "relevant_docs", [], _strings)),
-        _field(raw, "answerable", True, lambda v: isinstance(v, bool)),
-        _field(raw, "answer", None, lambda v: v is None or isinstance(v, str)),
+        frozenset(_field(raw, docs_key, [], _strings)),
+        _answerable(raw),
+        reference or None,
         tuple(_field(raw, "paraphrases", [], _strings)),
     )
 
@@ -82,6 +101,7 @@ def retrieval_scores(
     if not answerable:
         return {}
     return {
+        f"hit@{k}": fmean(hit_at_k(rankings[i.id], i.relevant_docs, k) for i in answerable),
         f"recall@{k}": fmean(recall_at_k(rankings[i.id], i.relevant_docs, k) for i in answerable),
         "mrr": fmean(reciprocal_rank(rankings[i.id], i.relevant_docs) for i in answerable),
         f"ndcg@{k}": fmean(ndcg_at_k(rankings[i.id], i.relevant_docs, k) for i in answerable),

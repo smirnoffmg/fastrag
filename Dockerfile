@@ -23,6 +23,7 @@ USER fastrag
 
 ENV PATH="/app/.venv/bin:$PATH" \
     INDEX_DIR=/var/lib/fastrag/index \
+    MODELS_DIR=/var/lib/fastrag/models \
     CACHE_DIR=/var/lib/fastrag/cache
 
 EXPOSE 8000

@@ -1,5 +1,5 @@
 # Frozen with the code. After freeze nothing here changes; Dataset B is
-# connected through DATASET_PATH in the environment (see .env.example).
+# connected through DATA_DIR in the environment (see .env.example).
 
 [chunking]
 # One chunk, one thought: sections that fit stay whole.
@@ -21,15 +21,20 @@ context_k = 5
 threshold = 0.0
 
 [models]
+# Embeddings and generation come from the stand's OpenAI-compatible endpoint
+# (LLM_BASE_URL): the embedder is the name that endpoint knows, `ollama pull bge-m3`.
 embedder = "bge-m3"
-reranker = "bge-reranker-v2-m3"
-# Development default from the local ollama; the team picks the final model before freeze.
-llm = "qwen2.5:7b"
-# A model that has not answered by then counts as unavailable: /ask refuses with
-# 503 instead of holding the request. Embedding also runs in batches of 16 while indexing.
 embedder_timeout_s = 60.0
-reranker_timeout_s = 15.0
-llm_timeout_s = 60.0
+# The cross-encoder runs inside the service on CPU, pinned by name and revision;
+# its weights are downloaded on first start, or read from MODELS_DIR.
+reranker = "BAAI/bge-reranker-v2-m3"
+reranker_revision = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+batch_size = 16
+# Default for development; the stand sets LLM_MODEL, LLM_BASE_URL and LLM_API_KEY.
+llm = "qwen2.5:7b"
+# A model that has not answered by then counts as unavailable: /ask answers
+# status "error" with 503 instead of holding the request past the contract's 60 s.
+llm_timeout_s = 50.0
 
 [generation]
 context_chars = 8000

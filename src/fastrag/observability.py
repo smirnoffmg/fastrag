@@ -23,7 +23,7 @@ def external_summary(status: Mapping[str, SourceStatus]) -> str:
         return "not_used"
     if values == {"ok"}:
         return "ok"
-    if values == {"unavailable"}:
+    if values <= {"unavailable", "timeout"}:
         return "unavailable"
     return "partial"
 

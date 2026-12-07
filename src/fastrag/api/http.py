@@ -1,7 +1,8 @@
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from fastapi import FastAPI, Request, Response
@@ -10,40 +11,127 @@ from fastmcp.utilities.lifespan import combine_lifespans
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
 
 from fastrag.api.mcp import build_mcp
-from fastrag.api.schemas import AnswerOut, AskIn, CitationOut, PassageOut, Question
-from fastrag.domain import Answer, Passage
+from fastrag.api.schemas import (
+    AnswerOut,
+    AnswerStatus,
+    AskIn,
+    ErrorOut,
+    ExternalSourceOut,
+    IndexIn,
+    IndexOut,
+    PassageOut,
+    Question,
+    RetrievedOut,
+    SourceOut,
+)
+from fastrag.domain import Answer, Passage, SourceStatus
 from fastrag.observability import BreakerCollector, make_metrics
 from fastrag.pipeline import Observer
+from fastrag.ports import ModelUnavailable
 from fastrag.sources.breaker import CircuitBreaker
+
+EXCERPT_CHARS = 500
+ExternalStatus = Mapping[str, SourceStatus]
 
 
 class Pipeline(Protocol):
-    async def ask(self, question: str) -> Answer: ...
+    async def ask(
+        self, question: str, *, external: bool = True, top_k: int | None = None
+    ) -> Answer: ...
     async def search(self, question: str) -> list[Passage]: ...
 
 
 @dataclass(frozen=True, slots=True)
+class IndexSummary:
+    documents: int
+    chunks: int
+    elapsed_sec: float
+
+
+Reindex = Callable[[Path | None], Awaitable[IndexSummary]]
+
+
+@dataclass(slots=True)
 class Services:
+    """What the endpoints reach. Reindexing swaps pipeline and counts in place."""
+
     pipeline: Pipeline
     breakers: dict[str, CircuitBreaker]
     chunks: int
+    documents: int = 0
+    external_enabled: bool = False
+    reindex: Reindex | None = None
 
 
 ServicesFactory = Callable[[Observer], AbstractAsyncContextManager[Services]]
 
 
+def _excerpt(text: str) -> str:
+    return text[:EXCERPT_CHARS]
+
+
+def _doc_id(p: Passage) -> str:
+    # An external page has no file name; the contract allows its title there.
+    return p.doc_id if p.origin == "local" else p.title
+
+
+def external_source_out(statuses: ExternalStatus) -> ExternalSourceOut:
+    """One status for all sources: a single working source is enough for «ok»."""
+    values = set(statuses.values()) - {"not_used"}
+    if "ok" in values:
+        return ExternalSourceOut(used=True, status="ok")
+    if "timeout" in values:
+        return ExternalSourceOut(used=False, status="timeout")
+    if "unavailable" in values:
+        return ExternalSourceOut(used=False, status="unavailable")
+    return ExternalSourceOut(used=False, status="disabled")
+
+
 def answer_out(a: Answer) -> AnswerOut:
+    by_chunk = {p.chunk_id: p for p in a.evidence}
+    sources = [
+        SourceOut(
+            doc_id=c.doc_id if c.origin == "local" else c.title,
+            source_type=c.origin,
+            excerpt=_excerpt(by_chunk[c.chunk_id].text),
+            url=c.locator if c.origin == "external" else None,
+        )
+        for c in a.citations
+    ]
+    retrieved = [
+        RetrievedOut(
+            doc_id=_doc_id(p),
+            source_type=p.origin,
+            rank=rank,
+            score=p.score,
+            excerpt=_excerpt(p.text),
+        )
+        for rank, p in enumerate(a.retrieved, start=1)
+    ]
+    status: AnswerStatus = "answered"
+    error: str | None = None
+    if a.reason == "model_unavailable":
+        status, error = "error", "model_unavailable: the generation or ranking model did not answer"
+    elif a.refused:
+        status = "insufficient_evidence"
     return AnswerOut(
+        status=status,
         answer=a.text,
-        citations=[CitationOut(**asdict(c)) for c in a.citations],
-        refused=a.refused,
-        reason=a.reason,
-        external=dict(a.external),
+        sources=sources,
+        retrieved=retrieved,
+        external_source=external_source_out(a.external),
+        error_message=error,
     )
 
 
 def passage_out(p: Passage) -> PassageOut:
     return PassageOut(**asdict(p))
+
+
+def _error(status_code: int, message: str) -> JSONResponse:
+    return JSONResponse(
+        ErrorOut(status="error", error_message=message).model_dump(), status_code=status_code
+    )
 
 
 def create_app(services: ServicesFactory, registry: CollectorRegistry | None = None) -> FastAPI:
@@ -90,10 +178,33 @@ def create_app(services: ServicesFactory, registry: CollectorRegistry | None = N
 
     @app.post("/ask", response_model=AnswerOut)
     async def ask(body: AskIn) -> JSONResponse:
-        answer = await current().pipeline.ask(body.question)
+        answer = await current().pipeline.ask(
+            body.question, external=body.mode == "local_plus_external", top_k=body.top_k
+        )
         metrics.observe_answer(answer)
-        status = 503 if answer.reason == "model_unavailable" else 200
-        return JSONResponse(answer_out(answer).model_dump(), status_code=status)
+        out = answer_out(answer)
+        return JSONResponse(out.model_dump(), status_code=503 if out.status == "error" else 200)
+
+    @app.post("/index", response_model=IndexOut)
+    async def index(body: IndexIn | None = None) -> JSONResponse:
+        reindex = current().reindex
+        if reindex is None:
+            return _error(501, "indexing is not configured")
+        data_dir = Path(body.data_dir) if body and body.data_dir else None
+        try:
+            summary = await reindex(data_dir)
+        except (OSError, ValueError) as e:
+            return _error(400, str(e))
+        except ModelUnavailable as e:
+            return _error(503, str(e))
+        return JSONResponse(
+            IndexOut(
+                status="ok",
+                documents_indexed=summary.documents,
+                chunks_indexed=summary.chunks,
+                elapsed_sec=summary.elapsed_sec,
+            ).model_dump()
+        )
 
     @app.get("/search")
     async def search(q: Question) -> list[PassageOut]:
@@ -101,15 +212,14 @@ def create_app(services: ServicesFactory, registry: CollectorRegistry | None = N
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
-        breakers = current().breakers
-        return {"status": "ok", "external": {n: b.snapshot() for n, b in breakers.items()}}
-
-    @app.get("/ready")
-    async def ready() -> JSONResponse:
-        chunks = current().chunks
-        return JSONResponse(
-            {"ready": chunks > 0, "chunks": chunks}, status_code=200 if chunks else 503
-        )
+        s = current()
+        return {
+            "status": "ok",
+            "index_ready": s.chunks > 0,
+            "documents_indexed": s.documents,
+            "external_enabled": s.external_enabled,
+            "external": {n: b.snapshot() for n, b in s.breakers.items()},
+        }
 
     @app.get("/metrics", include_in_schema=False)
     async def prometheus() -> Response:

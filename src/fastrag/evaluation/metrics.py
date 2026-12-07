@@ -2,6 +2,10 @@ import math
 from collections.abc import Sequence, Set
 
 
+def hit_at_k(retrieved: Sequence[str], relevant: Set[str], k: int) -> float:
+    return float(bool(set(retrieved[:k]) & relevant))
+
+
 def recall_at_k(retrieved: Sequence[str], relevant: Set[str], k: int) -> float:
     if not relevant:
         return 0.0

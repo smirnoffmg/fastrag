@@ -22,10 +22,11 @@ threshold = 0.3
 
 [models]
 embedder = "bge-m3"
-reranker = "bge-reranker-v2-m3"
-llm = "some-llm"
 embedder_timeout_s = 30.0
-reranker_timeout_s = 30.0
+reranker = "BAAI/bge-reranker-v2-m3"
+reranker_revision = "rev-r"
+batch_size = 16
+llm = "some-llm"
 llm_timeout_s = 120.0
 
 [generation]
@@ -60,7 +61,7 @@ limit = 3
 
 
 def test_frozen_values_come_from_toml_and_paths_from_env() -> None:
-    s = load_settings(TOML, {"DATASET_PATH": "/data/b", "LLM_API_KEY": "k"})
+    s = load_settings(TOML, {"DATA_DIR": "/data/b", "LLM_API_KEY": "k"})
     assert s.dataset_path == Path("/data/b")
     assert s.gate.threshold == 0.3
     assert s.retrieval.rrf_k == 60
@@ -95,9 +96,74 @@ def test_user_agent_with_contact_comes_from_env() -> None:
     assert s.external_user_agent == "team/1.0 (ops@example.org)"
 
 
-def test_model_timeouts_are_frozen_config() -> None:
+def test_reranker_is_pinned_by_name_and_revision_and_embedder_is_a_remote_name() -> None:
     s = load_settings(TOML, {})
-    assert (s.models.embedder_timeout_s, s.models.llm_timeout_s) == (30.0, 120.0)
+    assert (s.models.embedder, s.models.embedder_timeout_s) == ("bge-m3", 30.0)
+    assert (s.models.reranker, s.models.reranker_revision) == ("BAAI/bge-reranker-v2-m3", "rev-r")
+    assert s.models.llm_timeout_s == 120.0
+
+
+def test_contract_environment_names() -> None:
+    s = load_settings(
+        TOML,
+        {
+            "DATA_DIR": "/d",
+            "INDEX_DIR": "/i",
+            "MODELS_DIR": "/m",
+            "PORT": "8123",
+            "LLM_BASE_URL": "http://llm/v1",
+            "LLM_MODEL": "other-llm",
+        },
+    )
+    assert (s.dataset_path, s.index_dir, s.models_dir) == (Path("/d"), Path("/i"), Path("/m"))
+    assert s.port == 8123
+    assert s.llm_base_url == "http://llm/v1"
+    assert s.models.llm == "other-llm"
+
+
+def test_defaults_without_environment() -> None:
+    s = load_settings(TOML, {})
+    assert (s.port, s.models_dir, s.dataset_path) == (8000, None, None)
+    assert s.models.llm == "some-llm"
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "70000", ""])
+def test_bad_port_is_rejected(value: str) -> None:
+    with pytest.raises(ConfigError, match="PORT"):
+        load_settings(TOML, {"PORT": value})
+
+
+def test_external_enabled_switch_comes_from_env() -> None:
+    assert load_settings(TOML, {"EXTERNAL_ENABLED": "false"}).external.enabled is False
+    assert (
+        load_settings(
+            TOML.replace("enabled = true", "enabled = false"), {"EXTERNAL_ENABLED": "TRUE"}
+        ).external.enabled
+        is True
+    )
+    with pytest.raises(ConfigError, match="EXTERNAL_ENABLED"):
+        load_settings(TOML, {"EXTERNAL_ENABLED": "maybe"})
+
+
+def test_external_base_url_replaces_every_source_url() -> None:
+    s = load_settings(TOML, {"EXTERNAL_BASE_URL": "http://127.0.0.1:1"})
+    assert {src.base_url for src in s.external.sources} == {"http://127.0.0.1:1"}
+
+
+def test_external_timeout_becomes_the_deadline_and_sources_are_fitted_under_it() -> None:
+    s = load_settings(TOML, {"EXTERNAL_TIMEOUT_SEC": "3"})
+    assert s.external.deadline_s == 3.0
+    wikipedia, ruwiki = s.external.sources
+    # wikipedia: 3 attempts of 1 s did not fit, so it keeps one attempt.
+    assert (wikipedia.retries, wikipedia.timeout_s) == (0, 1.0)
+    # ruwiki: one attempt of 3 s would reach the deadline, so it is shortened.
+    assert ruwiki.timeout_s == pytest.approx(2.4)
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "x", "nan"])
+def test_bad_external_timeout_is_rejected(value: str) -> None:
+    with pytest.raises(ConfigError, match="EXTERNAL_TIMEOUT_SEC"):
+        load_settings(TOML, {"EXTERNAL_TIMEOUT_SEC": value})
 
 
 @pytest.mark.parametrize(

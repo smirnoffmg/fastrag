@@ -61,9 +61,9 @@ async def test_one_source_down_does_not_take_the_others_with_it() -> None:
 
 
 @pytest.mark.anyio
-async def test_source_past_the_deadline_counts_as_unavailable() -> None:
+async def test_source_past_the_deadline_counts_as_timeout() -> None:
     result = await sources(wikipedia=Fixed(ext("wikipedia:1", "x")), slow=Slow()).search("q", 5)
-    assert result.status == {"wikipedia": "ok", "slow": "unavailable"}
+    assert result.status == {"wikipedia": "ok", "slow": "timeout"}
     assert [p.chunk_id for p in result.passages] == ["wikipedia:1"]
 
 
