@@ -9,6 +9,7 @@ from aiohttp import web
 from fastrag.sources.base import SourceUnavailable
 from fastrag.sources.breaker import CircuitBreaker
 from fastrag.sources.mediawiki import MediaWikiSource
+from fastrag.sources.query import search_expression
 from tests.fake_server import Handler
 from tests.fake_server import serve as serve_routes
 
@@ -180,3 +181,28 @@ async def test_corrupt_cache_entry_is_dropped_and_fetched_again(tmp_path: Path) 
     assert json.loads(src._cache_path("q").read_text(encoding="utf-8")) == PAYLOAD
     files = await asyncio.to_thread(lambda: [f.name for f in tmp_path.iterdir()])
     assert files == [src._cache_path("q").name]
+
+
+@pytest.mark.anyio
+async def test_search_request_carries_keywords_not_the_whole_question(tmp_path: Path) -> None:
+    question = (
+        "Для удалённого доступа используется OpenVPN. Что представляет собой технология "
+        "OpenVPN, по какой лицензии она распространяется?"
+    )
+    seen: list[str] = []
+
+    async def ok(request: web.Request) -> web.Response:
+        seen.append(request.query["gsrsearch"])
+        return web.json_response(PAYLOAD)
+
+    runner, url = await serve(ok)
+    try:
+        async with aiohttp.ClientSession() as session:
+            src = source(session, url, tmp_path)
+            await src.search(question, k=2)
+    finally:
+        await runner.cleanup()
+    assert seen == [search_expression(question)]
+    assert seen[0] != question
+    assert src._cache_path(search_expression(question)).exists()
+    assert not src._cache_path(question).exists()

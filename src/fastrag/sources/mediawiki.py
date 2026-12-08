@@ -18,6 +18,7 @@ import aiohttp
 from fastrag.domain import Passage
 from fastrag.sources.base import SourceUnavailable
 from fastrag.sources.breaker import CircuitBreaker
+from fastrag.sources.query import search_expression
 
 RETRYABLE = {429, 500, 502, 503, 504}
 
@@ -62,10 +63,11 @@ class MediaWikiSource:
         return self.cache_dir / f"{key}.json"
 
     async def search(self, query: str, k: int) -> list[Passage]:
-        cached = self._cache_path(query)
+        terms = search_expression(query)
+        cached = self._cache_path(terms)
         payload = self._read_cache(cached)
         if payload is None:
-            payload = await self._fetch(query)
+            payload = await self._fetch(terms)
             self._write_cache(cached, payload)
         return self._passages(payload)[:k]
 
@@ -90,13 +92,13 @@ class MediaWikiSource:
             Path(tmp).unlink(missing_ok=True)
             raise
 
-    async def _fetch(self, query: str) -> Any:
+    async def _fetch(self, terms: str) -> Any:
         if not self.breaker.allow():
             raise SourceUnavailable("circuit open")
         params = {
             "action": "query",
             "generator": "search",
-            "gsrsearch": query,
+            "gsrsearch": terms,
             "gsrlimit": str(self.limit),
             "prop": "extracts",
             "exintro": "1",
