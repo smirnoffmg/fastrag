@@ -1,0 +1,153 @@
+{
+  "BM25": {
+    "hit@5": 0.96,
+    "recall@5": 0.94,
+    "mrr": 0.905,
+    "ndcg@5": 0.9002374581391932,
+    "latency_ms": 2.070125541649759
+  },
+  "dense · bge-m3": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 0.94,
+    "ndcg@5": 0.9402374581391932,
+    "latency_ms": 218.41056301491335,
+    "index_s": 103.7362621249631
+  },
+  "hybrid (RRF) · bge-m3": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 0.92,
+    "ndcg@5": 0.9254746482820515,
+    "latency_ms": 217.131708515808,
+    "index_s": 103.7362621249631
+  },
+  "hybrid + mmarco-mMiniLMv2-L12-H384-v1 · bge-m3": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 0.94,
+    "ndcg@5": 0.9459484925750982,
+    "latency_ms": 734.5430210116319,
+    "index_s": 103.7362621249631
+  },
+  "hybrid + bge-reranker-base · bge-m3": {
+    "hit@5": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.9266666666666667,
+    "ndcg@5": 0.943935909482425,
+    "latency_ms": 1488.3015624363907,
+    "index_s": 103.7362621249631
+  },
+  "hybrid + gte-multilingual-reranker-base · bge-m3": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 0.8833333333333333,
+    "ndcg@5": 0.9015404751383823,
+    "latency_ms": 12426.884124986827,
+    "index_s": 103.7362621249631
+  },
+  "hybrid + bge-reranker-v2-m3 · bge-m3": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 1.0,
+    "ndcg@5": 0.9845258877106184,
+    "latency_ms": 4072.5997920380905,
+    "index_s": 103.7362621249631
+  },
+  "dense · nomic-embed-text": {
+    "hit@5": 0.72,
+    "recall@5": 0.6533333333333333,
+    "mrr": 0.5174444444444445,
+    "ndcg@5": 0.508558783265012,
+    "latency_ms": 65.49910397734493,
+    "index_s": 132.86887183296494
+  },
+  "hybrid (RRF) · nomic-embed-text": {
+    "hit@5": 0.96,
+    "recall@5": 0.9266666666666667,
+    "mrr": 0.7957777777777778,
+    "ndcg@5": 0.8038788609874358,
+    "latency_ms": 66.73164549283683,
+    "index_s": 132.86887183296494
+  },
+  "hybrid + mmarco-mMiniLMv2-L12-H384-v1 · nomic-embed-text": {
+    "hit@5": 1.0,
+    "recall@5": 0.9666666666666667,
+    "mrr": 0.94,
+    "ndcg@5": 0.9365629180546432,
+    "latency_ms": 611.4731669658795,
+    "index_s": 132.86887183296494
+  },
+  "hybrid + bge-reranker-base · nomic-embed-text": {
+    "hit@5": 0.96,
+    "recall@5": 0.9266666666666667,
+    "mrr": 0.9066666666666667,
+    "ndcg@5": 0.890851883618738,
+    "latency_ms": 1232.6285209855996,
+    "index_s": 132.86887183296494
+  },
+  "hybrid + gte-multilingual-reranker-base · nomic-embed-text": {
+    "hit@5": 1.0,
+    "recall@5": 0.9666666666666667,
+    "mrr": 0.9033333333333333,
+    "ndcg@5": 0.9028417557988155,
+    "latency_ms": 11257.60683347471,
+    "index_s": 132.86887183296494
+  },
+  "hybrid + bge-reranker-v2-m3 · nomic-embed-text": {
+    "hit@5": 1.0,
+    "recall@5": 0.9666666666666667,
+    "mrr": 1.0,
+    "ndcg@5": 0.9751403131901633,
+    "latency_ms": 3690.543625038117,
+    "index_s": 132.86887183296494
+  },
+  "dense · snowflake-arctic-embed2": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 0.9233333333333333,
+    "ndcg@5": 0.9269901401764123,
+    "latency_ms": 245.9532495122403,
+    "index_s": 114.90697516698856
+  },
+  "hybrid (RRF) · snowflake-arctic-embed2": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 0.88,
+    "ndcg@5": 0.8959490285677681,
+    "latency_ms": 247.46549996780232,
+    "index_s": 114.90697516698856
+  },
+  "hybrid + mmarco-mMiniLMv2-L12-H384-v1 · snowflake-arctic-embed2": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 0.9333333333333332,
+    "ndcg@5": 0.9407113024322399,
+    "latency_ms": 780.258666491136,
+    "index_s": 114.90697516698856
+  },
+  "hybrid + bge-reranker-base · snowflake-arctic-embed2": {
+    "hit@5": 1.0,
+    "recall@5": 1.0,
+    "mrr": 0.9333333333333332,
+    "ndcg@5": 0.9491730996252834,
+    "latency_ms": 1518.1141665088944,
+    "index_s": 114.90697516698856
+  },
+  "hybrid + gte-multilingual-reranker-base · snowflake-arctic-embed2": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 0.9133333333333333,
+    "ndcg@5": 0.9243134128154467,
+    "latency_ms": 12521.86914550839,
+    "index_s": 114.90697516698856
+  },
+  "hybrid + bge-reranker-v2-m3 · snowflake-arctic-embed2": {
+    "hit@5": 1.0,
+    "recall@5": 0.98,
+    "mrr": 1.0,
+    "ndcg@5": 0.9832246070501851,
+    "latency_ms": 4077.0729375071824,
+    "index_s": 114.90697516698856
+  }
+}

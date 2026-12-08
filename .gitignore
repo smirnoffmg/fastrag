@@ -4,7 +4,6 @@ __pycache__/
 .env
 index/
 cache/
-reports/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/

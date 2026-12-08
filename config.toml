@@ -17,8 +17,8 @@ context_k = 5
 
 [gate]
 # Reranker score below which local evidence counts as insufficient.
-# Placeholder: choose on one half of Dataset A, check on the other, then freeze.
-threshold = 0.0
+# Chosen 2026-12-08 on one half of the Dataset A dev set, checked on the other; see reports/gate.md.
+threshold = -0.972
 
 [models]
 # Embeddings and generation come from the stand's OpenAI-compatible endpoint

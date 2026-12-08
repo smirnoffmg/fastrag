@@ -1,0 +1,51 @@
+{
+  "baseline": {
+    "retrieval_hit": 0.96,
+    "uncited_share": 0.1383116883116883,
+    "token_f1": 0.4686516064814848,
+    "cited_doc_precision": 0.8916666666666666,
+    "cited_doc_recall": 0.9333333333333333,
+    "judge_correct": 0.9,
+    "citation_recall": 0.7824675324675325,
+    "citation_precision": 0.7485260770975056,
+    "unsupported_share": 0.21753246753246755,
+    "model_unavailable": 0,
+    "refusal_precision": 0.4444444444444444,
+    "refusal_recall": 0.8,
+    "answered_unanswerable_rate": 0.19999999999999996,
+    "false_refusal_rate": 0.2
+  },
+  "final": {
+    "retrieval_hit": 1.0,
+    "uncited_share": 0.13038548752834467,
+    "token_f1": 0.4607815817903377,
+    "cited_doc_precision": 0.8809523809523809,
+    "cited_doc_recall": 0.9365079365079365,
+    "judge_correct": 0.9047619047619048,
+    "citation_recall": 0.7810657596371882,
+    "citation_precision": 0.8904761904761904,
+    "unsupported_share": 0.2189342403628118,
+    "repeat_agreement": 1.0,
+    "model_unavailable": 0,
+    "refusal_precision": 0.5555555555555556,
+    "refusal_recall": 1.0,
+    "answered_unanswerable_rate": 0.0,
+    "false_refusal_rate": 0.16
+  },
+  "final_no_external": {
+    "retrieval_hit": 1.0,
+    "uncited_share": 0.10087719298245615,
+    "token_f1": 0.47613443455098836,
+    "cited_doc_precision": 0.9473684210526315,
+    "cited_doc_recall": 0.9824561403508772,
+    "judge_correct": 0.9473684210526315,
+    "citation_recall": 0.8219298245614035,
+    "citation_precision": 0.9140350877192983,
+    "unsupported_share": 0.17807017543859652,
+    "model_unavailable": 0,
+    "refusal_precision": 0.45454545454545453,
+    "refusal_recall": 1.0,
+    "answered_unanswerable_rate": 0.0,
+    "false_refusal_rate": 0.24
+  }
+}
