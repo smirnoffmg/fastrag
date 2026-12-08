@@ -21,9 +21,11 @@ class Asker:
     def __init__(self, answers: dict[str, Answer]) -> None:
         self.answers = answers
         self.asked: list[str] = []
+        self.external: list[bool] = []
 
-    async def ask(self, question: str) -> Answer:
+    async def ask(self, question: str, *, external: bool = True) -> Answer:
         self.asked.append(question)
+        self.external.append(external)
         return self.answers[question]
 
 
@@ -158,7 +160,7 @@ async def test_single_run_reports_no_repeat_agreement() -> None:
 @pytest.mark.anyio
 async def test_repeat_that_hit_a_model_failure_is_not_counted_as_instability() -> None:
     class Flaky(Asker):
-        async def ask(self, question: str) -> Answer:
+        async def ask(self, question: str, *, external: bool = True) -> Answer:
             self.asked.append(question)
             return answered("28 дней [S1].", "vac.md") if len(self.asked) == 1 else UNAVAILABLE
 
@@ -167,3 +169,36 @@ async def test_repeat_that_hit_a_model_failure_is_not_counted_as_instability() -
     )
     assert "repeat_agreement" not in r.metrics
     assert "unstable_repeat" not in r.errors
+
+
+@pytest.mark.anyio
+async def test_each_item_is_asked_with_its_own_external_flag() -> None:
+    local_only = DevItem(
+        "q1", "Сколько дней отпуск?", frozenset({"vac.md"}), True, None, ("Отпуск?",), False
+    )
+    wide = DevItem("q2", "Суточные?", frozenset({"trip.md"}), True, None, (), True)
+    asker = Asker(
+        {
+            "Сколько дней отпуск?": answered("28 дней [S1].", "vac.md"),
+            "Отпуск?": answered("28 дней [S1].", "vac.md"),
+            "Суточные?": REFUSED,
+        }
+    )
+    await run_system(
+        "final",
+        asker,
+        [local_only, wide],
+        judge=None,
+        retrieved=None,
+        k=5,
+        repeats=2,
+        robustness=True,
+    )
+    assert asker.asked == [
+        "Сколько дней отпуск?",
+        "Сколько дней отпуск?",
+        "Отпуск?",
+        "Суточные?",
+        "Суточные?",
+    ]
+    assert asker.external == [False, False, False, True, True]

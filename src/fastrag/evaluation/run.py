@@ -8,7 +8,8 @@ Dev set: JSON Lines, one object per question:
 
 The check contract's question file is read too: expected_doc_ids is relevant_docs,
 expected_status ("answered" or "insufficient_evidence") is answerable, and
-reference_answer is answer; its other fields are ignored.
+reference_answer is answer, and mode "local_plus_external" allows external sources
+(absent or "local_only" does not; the legacy format allows them); its other fields are ignored.
 """
 
 import json
@@ -29,6 +30,7 @@ class DevItem:
     answerable: bool
     reference: str | None = None
     paraphrases: tuple[str, ...] = ()
+    external: bool = True
 
 
 def _field[T](raw: Mapping[str, Any], key: str, default: T, check: Callable[[Any], bool]) -> T:
@@ -54,6 +56,18 @@ def _answerable(raw: Mapping[str, Any]) -> bool:
     return _field(raw, "answerable", True, lambda v: isinstance(v, bool))
 
 
+_MODE_EXTERNAL = {"local_only": False, "local_plus_external": True}
+
+
+def _external(raw: Mapping[str, Any]) -> bool:
+    if "mode" not in raw:
+        return True
+    mode = raw["mode"]
+    if not isinstance(mode, str) or mode not in _MODE_EXTERNAL:
+        raise ValueError(f"field 'mode' has a wrong value {mode!r}")
+    return _MODE_EXTERNAL[mode]
+
+
 def _dev_item(raw: Any) -> DevItem:
     if not isinstance(raw, dict):
         raise ValueError("a line must be a JSON object")
@@ -69,6 +83,7 @@ def _dev_item(raw: Any) -> DevItem:
         _answerable(raw),
         reference or None,
         tuple(_field(raw, "paraphrases", [], _strings)),
+        _external(raw),
     )
 
 

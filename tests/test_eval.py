@@ -104,11 +104,34 @@ def test_check_contract_question_format_is_read_as_a_dev_set(tmp_path: Path) -> 
         frozenset({"A-HR-006"}),
         True,
         "15-го и в последний день месяца",
+        external=False,
     )
-    assert second.answerable is False and second.reference is None
+    assert second.answerable is False and second.reference is None and second.external is False
 
 
 def test_unknown_expected_status_is_rejected(tmp_path: Path) -> None:
     path = write_dev(tmp_path, {"id": "q", "question": "?", "expected_status": "maybe"})
     with pytest.raises(ValueError, match="expected_status"):
+        read_dev_set(path)
+
+
+@pytest.mark.parametrize(
+    ("mode", "external"),
+    [("local_only", False), ("local_plus_external", True)],
+)
+def test_dev_item_mode_sets_whether_external_sources_are_allowed(
+    tmp_path: Path, mode: str, external: bool
+) -> None:
+    [item] = read_dev_set(write_dev(tmp_path, {"id": "q1", "question": "?", "mode": mode}))
+    assert item.external is external
+
+
+def test_dev_item_without_mode_allows_external_sources(tmp_path: Path) -> None:
+    [item] = read_dev_set(write_dev(tmp_path, {"id": "q1", "question": "?"}))
+    assert item.external is True
+
+
+def test_unknown_mode_is_rejected(tmp_path: Path) -> None:
+    path = write_dev(tmp_path, {"id": "q", "question": "?", "mode": "bogus"})
+    with pytest.raises(ValueError, match="mode"):
         read_dev_set(path)

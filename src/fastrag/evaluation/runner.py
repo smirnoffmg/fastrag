@@ -24,7 +24,7 @@ from fastrag.evaluation.run import DevItem
 
 
 class Asker(Protocol):
-    async def ask(self, question: str) -> Answer: ...
+    async def ask(self, question: str, *, external: bool) -> Answer: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,13 +129,15 @@ async def run_system(
 ) -> list[ItemResult]:
     results = []
     for item in items:
-        answer = await asker.ask(item.question)
+        answer = await asker.ask(item.question, external=item.external)
         metrics, errors = await score_item(
             item, answer, retrieved=retrieved[item.id] if retrieved else None, judge=judge, k=k
         )
         if robustness and not _model_failed(answer):
-            again = [await asker.ask(item.question) for _ in range(repeats - 1)]
-            reworded = [await asker.ask(p) for p in item.paraphrases]
+            again = [
+                await asker.ask(item.question, external=item.external) for _ in range(repeats - 1)
+            ]
+            reworded = [await asker.ask(p, external=item.external) for p in item.paraphrases]
             for key, others, error in (
                 ("repeat_agreement", again, "unstable_repeat"),
                 ("paraphrase_agreement", reworded, "unstable_paraphrase"),
