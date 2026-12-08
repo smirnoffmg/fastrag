@@ -221,7 +221,13 @@ async def services(
                 )
                 state.pipeline, fresh = await asyncio.to_thread(assemble)
                 state.chunks, state.documents = len(fresh.chunks), fresh.documents
-                return IndexSummary(result.documents, result.chunks, time.perf_counter() - start)
+                return IndexSummary(
+                    result.documents,
+                    result.chunks,
+                    time.perf_counter() - start,
+                    len(result.errors),
+                    str(result.version_dir / "errors.json"),
+                )
 
         state.reindex = reindex
         yield state

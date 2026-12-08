@@ -50,7 +50,13 @@ class FakePipeline:
 async def reindex_stub(data_dir: Path | None) -> IndexSummary:
     if data_dir is not None and str(data_dir) == "/missing":
         raise FileNotFoundError("/missing is not a directory")
-    return IndexSummary(documents=30, chunks=420, elapsed_sec=1.5)
+    return IndexSummary(
+        documents=30,
+        chunks=420,
+        elapsed_sec=1.5,
+        documents_failed=2,
+        errors_report="/index/v1/errors.json",
+    )
 
 
 def make_services(
@@ -310,6 +316,8 @@ async def test_index_reports_documents_chunks_and_time() -> None:
             "documents_indexed": 30,
             "chunks_indexed": 420,
             "elapsed_sec": 1.5,
+            "documents_failed": 2,
+            "errors_report": "/index/v1/errors.json",
         }
 
 

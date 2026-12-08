@@ -29,7 +29,7 @@ curl -s localhost:8000/ask -H 'content-type: application/json' \
 | Эндпоинт         | Что делает                                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /health`    | `status`, `index_ready`, `documents_indexed`, `external_enabled` и состояние circuit breaker внешних источников                                         |
-| `POST /index`    | синхронная полная переиндексация; ответ `documents_indexed`, `chunks_indexed`, `elapsed_sec`; при ошибке 400 и `error_message`, рабочий индекс остаётся |
+| `POST /index`    | синхронная полная переиндексация; ответ `documents_indexed`, `chunks_indexed`, `elapsed_sec`, `documents_failed`, `errors_report`; при ошибке 400 и `error_message`, рабочий индекс остаётся |
 | `POST /ask`      | `mode` (`local_only` по умолчанию или `local_plus_external`), `top_k` (5); ответ `status`, `answer`, `sources`, `retrieved`, `external_source`          |
 | `GET /search?q=` | локальные фрагменты со скором реранкера                                                                                                                 |
 | `GET /metrics`   | метрики Prometheus                                                                                                                                      |
@@ -87,7 +87,7 @@ DATA_DIR=/path/to/dataset-b/documents INDEX_DIR=index-b uv run fastrag serve
 curl -s -X POST localhost:8000/index          # documents_indexed должен быть 30
 ```
 
-Если каталога нет или в нём не нашлось ни одного документа, индексация отвечает 400, а рабочий индекс остаётся. Файл, который не удалось прочитать, не останавливает прогон: он попадает в `index/current/errors.json`. Два файла с одинаковым именем в разных папках дают один `doc_id`, второй пропускается и попадает в тот же журнал.
+Если каталога нет или в нём не нашлось ни одного документа, индексация отвечает 400, а рабочий индекс остаётся. Файл, который не удалось прочитать, не останавливает прогон: он попадает в `$INDEX_DIR/current/errors.json`. Число таких файлов приходит в ответе `/index` как `documents_failed`, путь к журналу как `errors_report`. Два файла с одинаковым именем в разных папках дают один `doc_id`, второй пропускается и попадает в тот же журнал.
 
 ## Оценка
 

@@ -59,6 +59,8 @@ class IndexOut(BaseModel):
     documents_indexed: int
     chunks_indexed: int
     elapsed_sec: float
+    documents_failed: int
+    errors_report: str
 
 
 class ErrorOut(BaseModel):

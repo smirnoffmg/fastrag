@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
@@ -109,6 +110,20 @@ async def test_index_without_data_dir_and_without_env_is_a_400(tmp_path: Path) -
     status, out = await call(app_for(tmp_path), "POST", "/index", None)
     assert status == 400
     assert "DATA_DIR" in out["error_message"]
+
+
+@pytest.mark.anyio
+async def test_index_reports_the_skipped_document_and_its_errors_file(tmp_path: Path) -> None:
+    data = corpus(tmp_path)
+    (data / "nested").mkdir()
+    (data / "nested" / "A-HR-001.txt").write_text("Дубликат имени.", encoding="utf-8")
+    status, out = await call(app_for(tmp_path), "POST", "/index", {"data_dir": str(data)})
+    assert status == 200
+    assert out["documents_indexed"] == 2
+    assert out["documents_failed"] == 1
+    report = Path(out["errors_report"])
+    assert report.name == "errors.json"
+    assert "A-HR-001" in await asyncio.to_thread(report.read_text, encoding="utf-8")
 
 
 @pytest.mark.anyio

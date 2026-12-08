@@ -46,6 +46,8 @@ class IndexSummary:
     documents: int
     chunks: int
     elapsed_sec: float
+    documents_failed: int
+    errors_report: str
 
 
 Reindex = Callable[[Path | None], Awaitable[IndexSummary]]
@@ -203,6 +205,8 @@ def create_app(services: ServicesFactory, registry: CollectorRegistry | None = N
                 documents_indexed=summary.documents,
                 chunks_indexed=summary.chunks,
                 elapsed_sec=summary.elapsed_sec,
+                documents_failed=summary.documents_failed,
+                errors_report=summary.errors_report,
             ).model_dump()
         )
 
