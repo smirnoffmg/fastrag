@@ -2,11 +2,12 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import asdict, dataclass
+from importlib.resources import files
 from pathlib import Path
 from typing import Any, Protocol
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastmcp.utilities.lifespan import combine_lifespans
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
 
@@ -209,6 +210,12 @@ def create_app(services: ServicesFactory, registry: CollectorRegistry | None = N
                 errors_report=summary.errors_report,
             ).model_dump()
         )
+
+    page = (files("fastrag.api") / "ui.html").read_text(encoding="utf-8")
+
+    @app.get("/", include_in_schema=False)
+    async def ui() -> HTMLResponse:
+        return HTMLResponse(page)
 
     @app.get("/search")
     async def search(q: Question) -> list[PassageOut]:

@@ -1,11 +1,12 @@
 """Turns a natural-language question into a keyword query for a full-text search.
 
 Wikipedia's search requires every word to match, so a whole question finds
-nothing. Question words and function words are dropped, and named terms
-(Latin or digits, or a capitalised word inside a sentence) are placed first.
+nothing. Words from a general stop list are dropped, and named terms (Latin or
+digits, or a capitalised word inside a sentence) are placed first.
 """
 
 import re
+from importlib.resources import files
 
 _TOKEN = re.compile(r"\w+(?:-\w+)*")
 _LATIN_OR_DIGIT = re.compile(r"[A-Za-z0-9]")
@@ -13,136 +14,20 @@ _ACRONYM = re.compile(r"[A-Z]+")
 _SENTENCE_END = ".!?;:\n"
 _OPENING_PUNCTUATION = ' \t«"„“('
 
-STOPWORDS = frozenset(
-    {
-        "а",
-        "без",
-        "был",
-        "была",
-        "были",
-        "было",
-        "быть",
-        "в",
-        "во",
-        "вот",
-        "все",
-        "всё",
-        "где",
-        "да",
-        "для",
-        "до",
-        "его",
-        "ее",
-        "ей",
-        "ему",
-        "есть",
-        "ещё",
-        "её",
-        "же",
-        "за",
-        "зачем",
-        "и",
-        "из",
-        "или",
-        "им",
-        "ими",
-        "используется",
-        "используются",
-        "их",
-        "к",
-        "как",
-        "какая",
-        "какие",
-        "каким",
-        "какими",
-        "каких",
-        "какого",
-        "какое",
-        "какой",
-        "каком",
-        "какую",
-        "кем",
-        "когда",
-        "кого",
-        "кому",
-        "которая",
-        "которую",
-        "которые",
-        "который",
-        "которых",
-        "кто",
-        "куда",
-        "ли",
-        "либо",
-        "между",
-        "меня",
-        "мне",
-        "много",
-        "может",
-        "можно",
-        "на",
-        "над",
-        "нам",
-        "нас",
-        "не",
-        "ней",
-        "нем",
-        "нет",
-        "ни",
-        "них",
-        "нём",
-        "о",
-        "об",
-        "обо",
-        "он",
-        "она",
-        "они",
-        "оно",
-        "от",
-        "откуда",
-        "по",
-        "под",
-        "почему",
-        "представляет",
-        "представляют",
-        "при",
-        "про",
-        "с",
-        "своей",
-        "свой",
-        "сколько",
-        "со",
-        "собой",
-        "та",
-        "также",
-        "те",
-        "то",
-        "того",
-        "тоже",
-        "тот",
-        "у",
-        "указан",
-        "указана",
-        "указано",
-        "указаны",
-        "чего",
-        "чем",
-        "чему",
-        "через",
-        "что",
-        "чья",
-        "эта",
-        "эти",
-        "этих",
-        "это",
-        "этого",
-        "этой",
-        "этом",
-        "этот",
-        "является",
-        "являются",
-    }
-)
+
+def _read_stopwords() -> frozenset[str]:
+    """The Snowball Russian stop list, kept verbatim in stopwords_ru.txt
+    (https://snowballstem.org/algorithms/russian/stop.txt): a word starts a line,
+    a comment follows a vertical bar."""
+    text = (files("fastrag.sources") / "stopwords_ru.txt").read_text(encoding="utf-8")
+    return frozenset(
+        line.split("|")[0].split()[0]
+        for line in text.splitlines()
+        if line[:1] not in ("", " ", "|")
+    )
+
+
+STOPWORDS = _read_stopwords()
 
 
 def keyword_query(question: str, max_terms: int = 6) -> str:
@@ -168,7 +53,7 @@ def _terms(question: str) -> list[tuple[str, bool]]:
     for match in _TOKEN.finditer(question):
         word = match.group()
         key = word.lower()
-        if key in STOPWORDS or not _worth_keeping(word):
+        if key.replace("ё", "е") in STOPWORDS or not _worth_keeping(word):
             continue
         first_spelling, was_named = found.get(key, (word, False))
         found[key] = (first_spelling, was_named or _is_named(question, match.start(), word))

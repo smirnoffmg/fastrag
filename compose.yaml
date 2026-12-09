@@ -1,34 +1,6 @@
-# ollama (generation and embeddings) runs outside Compose (LLM_BASE_URL); the
-# reranker runs inside the service on CPU, its weights cached in the fastrag-data volume.
-name: fastrag
-
 services:
-  fastrag:
-    build: .
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      DATA_DIR: /data
-      MODELS_DIR: /var/lib/fastrag/models
-      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-      MLFLOW_TRACKING_URI: http://mlflow:5000
-    volumes:
-      - ${DATA_DIR:-./data}:/data:ro
-      - ${EVAL_DIR:-./eval}:/eval:ro
-      - ./reports:/app/reports
-      - fastrag-data:/var/lib/fastrag
-    ports:
-      - "8000:8000"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 15s
-      timeout: 3s
-      retries: 3
-
   mlflow:
+    profiles: [observability]
     image: ghcr.io/mlflow/mlflow:v3.18.0
     command: >
       mlflow server --host 0.0.0.0 --port 5000
@@ -41,6 +13,7 @@ services:
       - "5001:5000"
 
   prometheus:
+    profiles: [observability]
     image: prom/prometheus:v3.16.0
     volumes:
       - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -49,6 +22,7 @@ services:
       - "9090:9090"
 
   grafana:
+    profiles: [observability]
     image: grafana/grafana:13.2.7
     depends_on:
       - prometheus
@@ -60,7 +34,6 @@ services:
       - "3000:3000"
 
 volumes:
-  fastrag-data:
   mlflow-data:
   prometheus-data:
   grafana-data:

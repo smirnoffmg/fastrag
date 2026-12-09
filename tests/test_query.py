@@ -1,4 +1,4 @@
-from fastrag.sources.query import keyword_query, search_expression
+from fastrag.sources.query import STOPWORDS, keyword_query, search_expression
 
 OPENVPN_QUESTION = (
     "Для удалённого доступа используется OpenVPN. Что представляет собой технология OpenVPN, "
@@ -17,8 +17,7 @@ PHONER_QUESTION = (
 def test_named_terms_come_first_and_question_words_are_dropped() -> None:
     result = keyword_query(OPENVPN_QUESTION).split()
     assert result[0] == "OpenVPN"
-    assert "лицензии" in result
-    for dropped in ("Что", "по", "какую", "собой"):
+    for dropped in ("Что", "по", "какой", "она"):
         assert dropped not in result
 
 
@@ -36,7 +35,7 @@ def test_acronyms_are_kept_once_and_names_survive() -> None:
 
 
 def test_question_without_content_words_is_returned_unchanged() -> None:
-    assert keyword_query("что это?") == "что это?"
+    assert keyword_query("что и как?") == "что и как?"
 
 
 def test_dedupe_is_case_insensitive_and_keeps_first_spelling() -> None:
@@ -59,4 +58,19 @@ def test_single_keyword_is_sent_without_or() -> None:
 
 
 def test_question_without_content_words_is_sent_unchanged() -> None:
-    assert search_expression("что это?") == "что это?"
+    assert search_expression("что и как?") == "что и как?"
+
+
+def test_stopwords_are_the_snowball_russian_list_without_its_comments() -> None:
+    assert {"и", "что", "какой", "ее", "была"} <= STOPWORDS
+    assert not {"russian", "stop", "and", "|"} & STOPWORDS
+    assert len(STOPWORDS) > 100
+
+
+def test_yo_in_a_question_matches_the_list_written_with_ye() -> None:
+    assert keyword_query("всё отпуск") == "отпуск"
+
+
+def test_list_covers_common_words_and_is_not_tuned_to_the_dev_questions() -> None:
+    assert keyword_query("если будет отпуск") == "отпуск"
+    assert "используется" in keyword_query("используется OpenVPN").split()

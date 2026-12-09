@@ -288,6 +288,14 @@ async def test_invalid_ask_is_rejected(body: dict[str, object]) -> None:
 
 
 @pytest.mark.anyio
+async def test_root_serves_the_question_page_that_posts_to_ask() -> None:
+    status, page = await call(create_app(fake_services), "GET", "/", text=True)
+    assert status == 200
+    assert page.lstrip().lower().startswith("<!doctype html>")
+    assert 'fetch("/ask"' in page
+
+
+@pytest.mark.anyio
 async def test_health_has_the_contract_fields() -> None:
     status, body = await call(create_app(fake_services), "GET", "/health")
     assert status == 200

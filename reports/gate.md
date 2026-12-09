@@ -13,49 +13,49 @@
 
 ## Точность
 
-| Выборка | Вопросов | Верных решений | Ложных отказов | Ответов на вопросы без ответа |
-|---|---|---|---|---|
-| Половина 1 (подбор) | 17 | 17 (100.0%) | 0 | 0 |
-| Половина 2 (проверка) | 13 | 12 (92.3%) | 1 | 0 |
-| Все 30 | 30 | 29 (96.7%) | 1 | 0 |
-| Для сравнения: порог 0.0 (заглушка), все 30 | 30 | 28 (93.3%) | 2 | 0 |
+| Выборка                                     | Вопросов | Верных решений | Ложных отказов | Ответов на вопросы без ответа |
+| ------------------------------------------- | -------- | -------------- | -------------- | ----------------------------- |
+| Половина 1 (подбор)                         | 17       | 17 (100.0%)    | 0              | 0                             |
+| Половина 2 (проверка)                       | 13       | 12 (92.3%)     | 1              | 0                             |
+| Все 30                                      | 30       | 29 (96.7%)     | 1              | 0                             |
+| Для сравнения: порог 0.0 (заглушка), все 30 | 30       | 28 (93.3%)     | 2              | 0                             |
 
 Вопросы без ответа: 5 (QA-23…QA-27). Ложный отказ — вопрос с ответом, который гейт отклонил.
 
 ## Построчно
 
-| id | категория | половина | ожидание | балл top-1 | решение при -0.972 | верно |
-|---|---|---|---|---|---|---|
-| QA-01 | single_hop | 1 | answered | 2.448 | answered | да |
-| QA-02 | single_hop | 2 | answered | 2.730 | answered | да |
-| QA-03 | single_hop | 1 | answered | 5.080 | answered | да |
-| QA-04 | single_hop | 2 | answered | 4.555 | answered | да |
-| QA-05 | single_hop | 1 | answered | 3.709 | answered | да |
-| QA-06 | single_hop | 2 | answered | 7.809 | answered | да |
-| QA-07 | single_hop | 1 | answered | 4.683 | answered | да |
-| QA-08 | single_hop | 2 | answered | 4.867 | answered | да |
-| QA-09 | single_hop | 1 | answered | 3.519 | answered | да |
-| QA-10 | single_hop | 2 | answered | 1.343 | answered | да |
-| QA-11 | single_hop | 1 | answered | 4.204 | answered | да |
-| QA-12 | single_hop | 2 | answered | 6.577 | answered | да |
-| QA-13 | single_hop | 1 | answered | 5.535 | answered | да |
-| QA-14 | single_hop | 2 | answered | 2.179 | answered | да |
-| QA-15 | single_hop | 1 | answered | 7.383 | answered | да |
-| QA-16 | multi_hop | 1 | answered | 4.028 | answered | да |
-| QA-17 | multi_hop | 2 | answered | 3.840 | answered | да |
-| QA-18 | multi_hop | 1 | answered | 5.164 | answered | да |
-| QA-19 | multi_hop | 2 | answered | -0.238 | answered | да |
-| QA-20 | ambiguous | 1 | answered | 7.468 | answered | да |
-| QA-21 | ambiguous | 2 | answered | 3.915 | answered | да |
-| QA-22 | ambiguous | 1 | answered | 6.226 | answered | да |
-| QA-23 | unanswerable | 1 | insufficient_evidence | -4.066 | insufficient_evidence | да |
-| QA-24 | unanswerable | 2 | insufficient_evidence | -2.949 | insufficient_evidence | да |
-| QA-25 | unanswerable | 1 | insufficient_evidence | -2.605 | insufficient_evidence | да |
-| QA-26 | unanswerable | 2 | insufficient_evidence | -5.523 | insufficient_evidence | да |
-| QA-27 | unanswerable | 1 | insufficient_evidence | -7.430 | insufficient_evidence | да |
-| QA-28 | external_source | 1 | answered | 0.661 | answered | да |
-| QA-29 | external_source | 2 | answered | -2.927 | insufficient_evidence | нет |
-| QA-30 | external_source | 1 | answered | 4.715 | answered | да |
+| id    | категория       | половина | ожидание              | балл top-1 | решение при -0.972    | верно |
+| ----- | --------------- | -------- | --------------------- | ---------- | --------------------- | ----- |
+| QA-01 | single_hop      | 1        | answered              | 2.448      | answered              | да    |
+| QA-02 | single_hop      | 2        | answered              | 2.730      | answered              | да    |
+| QA-03 | single_hop      | 1        | answered              | 5.080      | answered              | да    |
+| QA-04 | single_hop      | 2        | answered              | 4.555      | answered              | да    |
+| QA-05 | single_hop      | 1        | answered              | 3.709      | answered              | да    |
+| QA-06 | single_hop      | 2        | answered              | 7.809      | answered              | да    |
+| QA-07 | single_hop      | 1        | answered              | 4.683      | answered              | да    |
+| QA-08 | single_hop      | 2        | answered              | 4.867      | answered              | да    |
+| QA-09 | single_hop      | 1        | answered              | 3.519      | answered              | да    |
+| QA-10 | single_hop      | 2        | answered              | 1.343      | answered              | да    |
+| QA-11 | single_hop      | 1        | answered              | 4.204      | answered              | да    |
+| QA-12 | single_hop      | 2        | answered              | 6.577      | answered              | да    |
+| QA-13 | single_hop      | 1        | answered              | 5.535      | answered              | да    |
+| QA-14 | single_hop      | 2        | answered              | 2.179      | answered              | да    |
+| QA-15 | single_hop      | 1        | answered              | 7.383      | answered              | да    |
+| QA-16 | multi_hop       | 1        | answered              | 4.028      | answered              | да    |
+| QA-17 | multi_hop       | 2        | answered              | 3.840      | answered              | да    |
+| QA-18 | multi_hop       | 1        | answered              | 5.164      | answered              | да    |
+| QA-19 | multi_hop       | 2        | answered              | -0.238     | answered              | да    |
+| QA-20 | ambiguous       | 1        | answered              | 7.468      | answered              | да    |
+| QA-21 | ambiguous       | 2        | answered              | 3.915      | answered              | да    |
+| QA-22 | ambiguous       | 1        | answered              | 6.226      | answered              | да    |
+| QA-23 | unanswerable    | 1        | insufficient_evidence | -4.066     | insufficient_evidence | да    |
+| QA-24 | unanswerable    | 2        | insufficient_evidence | -2.949     | insufficient_evidence | да    |
+| QA-25 | unanswerable    | 1        | insufficient_evidence | -2.605     | insufficient_evidence | да    |
+| QA-26 | unanswerable    | 2        | insufficient_evidence | -5.523     | insufficient_evidence | да    |
+| QA-27 | unanswerable    | 1        | insufficient_evidence | -7.430     | insufficient_evidence | да    |
+| QA-28 | external_source | 1        | answered              | 0.661      | answered              | да    |
+| QA-29 | external_source | 2        | answered              | -2.927     | insufficient_evidence | нет   |
+| QA-30 | external_source | 1        | answered              | 4.715      | answered              | да    |
 
 ## Ограничения
 

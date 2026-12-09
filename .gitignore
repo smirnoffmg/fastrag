@@ -3,6 +3,7 @@
 __pycache__/
 .env
 index/
+models/
 cache/
 .mypy_cache/
 .ruff_cache/

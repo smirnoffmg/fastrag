@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fastrag</title>
+  <style>
+    :root {
+      --paper: #f4f6f9;
+      --sheet: #ffffff;
+      --ink: #1d2733;
+      --muted: #5b6878;
+      --rule: #cbd3de;
+      --blue: #2450b8;
+      --marker: #ffe58a;
+      --refusal-bg: #fbf0d9;
+      --refusal-ink: #7a4e00;
+      --error-ink: #9b1c1c;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PT Sans", Roboto, sans-serif;
+      --serif: "PT Serif", Charter, Georgia, "Times New Roman", serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.5 var(--sans);
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      line-height: 1.25;
+      margin: 0 0 4px;
+      font-weight: 650;
+    }
+
+    .lede {
+      color: var(--muted);
+      margin: 0 0 24px;
+      max-width: 62ch;
+    }
+
+    form {
+      background: var(--sheet);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 16px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 84px;
+      resize: vertical;
+      font: 1.0625rem/1.45 var(--sans);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      padding: 10px 12px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 24px;
+      margin-top: 12px;
+    }
+
+    fieldset {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+    }
+
+    legend {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    label {
+      cursor: pointer;
+    }
+
+    .topk input {
+      width: 3.5em;
+      font: inherit;
+      padding: 2px 4px;
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+    }
+
+    button[type="submit"] {
+      margin-left: auto;
+      font: 600 1rem var(--sans);
+      color: #fff;
+      background: var(--blue);
+      border: 0;
+      border-radius: 4px;
+      padding: 9px 20px;
+      cursor: pointer;
+    }
+
+    button[type="submit"]:disabled {
+      opacity: .6;
+      cursor: progress;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: .875rem;
+    }
+
+    #result {
+      margin-top: 28px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 32px;
+      align-items: start;
+    }
+
+    .status {
+      font-size: .9375rem;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .answer {
+      font: 1.1875rem/1.65 var(--serif);
+      max-width: 62ch;
+      margin: 0;
+      white-space: pre-wrap;
+    }
+
+    .cite {
+      font: 600 .8125rem/1 var(--sans);
+      color: var(--blue);
+      background: #e6ecf9;
+      border: 1px solid #b9c8ec;
+      border-radius: 3px;
+      padding: 2px 5px;
+      margin: 0 1px;
+      cursor: pointer;
+      vertical-align: 2px;
+    }
+
+    .cite.unknown {
+      color: var(--error-ink);
+      background: #fbe9e9;
+      border-color: #e7b9b9;
+      cursor: default;
+    }
+
+    .notice {
+      border-radius: 6px;
+      padding: 14px 16px;
+      max-width: 62ch;
+    }
+
+    .notice.refusal {
+      background: var(--refusal-bg);
+      color: var(--refusal-ink);
+    }
+
+    .notice.error {
+      background: #fbe9e9;
+      color: var(--error-ink);
+    }
+
+    .notice p {
+      margin: 0;
+    }
+
+    .notice p+p {
+      margin-top: 6px;
+    }
+
+    aside h2,
+    details summary {
+      font-size: 1rem;
+      font-weight: 650;
+      margin: 0 0 8px;
+    }
+
+    .sources {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .source {
+      border-left: 3px solid var(--rule);
+      padding: 6px 0 6px 12px;
+      margin-bottom: 12px;
+      transition: background-color .2s, border-color .2s;
+    }
+
+    .source.lit {
+      background: var(--marker);
+      border-left-color: #c9a300;
+    }
+
+    .source .tag {
+      font-weight: 650;
+      color: var(--blue);
+      margin-right: 6px;
+    }
+
+    .source .doc {
+      font-weight: 600;
+    }
+
+    .source .kind {
+      color: var(--muted);
+      font-size: .8125rem;
+    }
+
+    .source p {
+      margin: 4px 0 0;
+      font: .9375rem/1.5 var(--serif);
+      color: #2e3a49;
+    }
+
+    .source a {
+      color: var(--blue);
+    }
+
+    details {
+      margin-top: 28px;
+    }
+
+    details summary {
+      cursor: pointer;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .875rem;
+      margin-top: 8px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      vertical-align: top;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 820px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      button[type="submit"] {
+        margin-left: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .source {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Вопрос к базе документов</h1>
+    <p class="lede">Ответ строится только по найденным фрагментам. Ссылка в квадратных скобках подсвечивает фрагмент, на
+      который она опирается. Если фактов нет, система отказывается отвечать.</p>
+
+    <form id="ask">
+      <label for="question" class="hint">Вопрос</label>
+      <textarea id="question" name="question" required maxlength="2000"
+        placeholder="Например: в какие дни месяца выплачивается заработная плата?"></textarea>
+      <div class="controls">
+        <fieldset>
+          <legend>Где искать</legend>
+          <label><input type="radio" name="mode" value="local_only" checked> Только документы организации</label>
+          <label><input type="radio" name="mode" value="local_plus_external"> Документы и Википедия</label>
+        </fieldset>
+        <label class="topk">Фрагментов: <input type="number" name="top_k" value="5" min="1" max="50"></label>
+        <button type="submit">Спросить</button>
+      </div>
+      <p class="hint">Ctrl+Enter отправляет вопрос. Ответ локальной модели занимает до минуты.</p>
+    </form>
+
+    <section id="result" aria-live="polite"></section>
+  </main>
+
+  <script>
+    const LABEL_GROUP = /\[\s*([Ss]\d+(?:\s*[,;]\s*[Ss]\d+)*)\s*\]/g;
+    const EXTERNAL = {
+      ok: "Википедия ответила.",
+      disabled: "",
+      unavailable: "Википедия недоступна, ответ построен по документам организации.",
+      timeout: "Википедия не ответила вовремя, ответ построен по документам организации.",
+      error: "Ошибка при обращении к Википедии, ответ построен по документам организации.",
+    };
+
+    const form = document.getElementById("ask");
+    const result = document.getElementById("result");
+    const button = form.querySelector("button[type=submit]");
+
+    function el(tag, attrs = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "class") node.className = v; else node.setAttribute(k, v);
+      }
+      for (const c of children) if (c !== null && c !== "") node.append(c);
+      return node;
+    }
+
+    // The API lists sources in the order their labels first appear in the answer,
+    // so the n-th distinct label is sources[n].
+    function labelOrder(text) {
+      const order = [];
+      for (const m of text.matchAll(LABEL_GROUP)) {
+        for (const label of m[1].split(/\s*[,;]\s*/)) {
+          const up = label.toUpperCase();
+          if (!order.includes(up)) order.push(up);
+        }
+      }
+      return order;
+    }
+
+    const num = (x, digits) => x.toFixed(digits).replace(".", ",");
+
+    function light(index, on) {
+      const item = document.getElementById("src-" + index);
+      if (item) item.classList.toggle("lit", on);
+    }
+
+    function renderAnswer(text, order, sourceCount) {
+      const p = el("p", { class: "answer" });
+      let last = 0;
+      for (const m of text.matchAll(LABEL_GROUP)) {
+        p.append(text.slice(last, m.index));
+        for (const label of m[1].split(/\s*[,;]\s*/)) {
+          const i = order.indexOf(label.toUpperCase());
+          if (i < sourceCount) {
+            const b = el("button", { type: "button", class: "cite", "aria-describedby": "src-" + i }, label.toUpperCase());
+            for (const [ev, on] of [["mouseenter", true], ["mouseleave", false], ["focus", true], ["blur", false]]) {
+              b.addEventListener(ev, () => light(i, on));
+            }
+            b.addEventListener("click", () => document.getElementById("src-" + i).scrollIntoView({ block: "nearest", behavior: "smooth" }));
+            p.append(b);
+          } else {
+            p.append(el("span", { class: "cite unknown", title: "Источник не найден в ответе сервиса" }, label.toUpperCase()));
+          }
+        }
+        last = m.index + m[0].length;
+      }
+      p.append(text.slice(last));
+      return p;
+    }
+
+    function renderSources(sources, order) {
+      const list = el("ol", { class: "sources" });
+      sources.forEach((s, i) => {
+        const title = s.url ? el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.doc_id) : s.doc_id;
+        list.append(el("li", { class: "source", id: "src-" + i },
+          el("span", { class: "tag" }, order[i] || ""),
+          el("span", { class: "doc" }, title), " ",
+          el("span", { class: "kind" }, s.source_type === "external" ? "внешний источник" : "документ организации"),
+          el("p", {}, s.excerpt + "…")));
+      });
+      return el("aside", {}, el("h2", {}, "Источники"), list);
+    }
+
+    function renderRetrieved(retrieved) {
+      const rows = retrieved.map(r => el("tr", {},
+        el("td", { class: "num" }, String(r.rank)),
+        el("td", {}, r.doc_id),
+        el("td", { class: "num" }, num(r.score, 3)),
+        el("td", {}, r.excerpt.slice(0, 160) + "…")));
+      return el("details", {},
+        el("summary", {}, `Что нашёл поиск: ${retrieved.length} фрагментов`),
+        el("table", {},
+          el("thead", {}, el("tr", {}, el("th", {}, "№"), el("th", {}, "Документ"), el("th", {}, "Скор"), el("th", {}, "Начало фрагмента"))),
+          el("tbody", {}, ...rows)));
+    }
+
+    function render(data, seconds) {
+      result.replaceChildren();
+      const ext = EXTERNAL[data.external_source?.status] || "";
+      const meta = el("p", { class: "status" }, `Ответ за ${seconds} с. ${ext}`);
+
+      let main;
+      if (data.status === "answered") {
+        const order = labelOrder(data.answer);
+        main = el("div", { class: "layout" },
+          el("div", {}, meta, renderAnswer(data.answer, order, data.sources.length)),
+          renderSources(data.sources, order));
+      } else if (data.status === "insufficient_evidence") {
+        const best = data.retrieved[0];
+        main = el("div", {}, meta, el("div", { class: "notice refusal" },
+          el("p", {}, "В документах нет фактов для ответа на этот вопрос, поэтому система не отвечает."),
+          best ? el("p", {}, `Ближе всего фрагмент из ${best.doc_id}, скор ${num(best.score, 3)}.`) : ""));
+      } else {
+        main = el("div", { class: "notice error" },
+          el("p", {}, "Модель не ответила, ответ не построен. Повторите вопрос через минуту."),
+          data.error_message ? el("p", {}, data.error_message) : "");
+      }
+      result.append(main);
+      if (data.retrieved?.length) result.append(renderRetrieved(data.retrieved));
+    }
+
+    function fail(message) {
+      result.replaceChildren(el("div", { class: "notice error" }, el("p", {}, message)));
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const body = { question: fd.get("question").trim(), mode: fd.get("mode"), top_k: Number(fd.get("top_k")) };
+      if (!body.question) return;
+      button.disabled = true;
+      button.textContent = "Ищу ответ…";
+      const start = performance.now();
+      try {
+        const res = await fetch("/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (res.status === 422) fail("Вопрос не принят: он пустой или длиннее 2000 символов, либо число фрагментов вне 1–50.");
+        else render(data, num((performance.now() - start) / 1000, 1));
+      } catch {
+        fail("Сервис не ответил. Проверьте, что он запущен: GET /health должен отвечать 200.");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Спросить";
+      }
+    });
+
+    form.question.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit();
+    });
+  </script>
+</body>
+
+</html>

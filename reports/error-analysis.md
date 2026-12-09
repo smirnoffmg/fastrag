@@ -18,11 +18,11 @@
 
 Строки скопированы из `reports/eval.md`, раздел «Ответы».
 
-| система | judge_correct | token_f1 | citation_precision | citation_recall | unsupported_share | uncited_share | refusal_precision | refusal_recall | false_refusal_rate | answered_unanswerable_rate |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| baseline | 0.900 | 0.469 | 0.749 | 0.782 | 0.218 | 0.138 | 0.444 | 0.800 | 0.200 | 0.200 |
-| final | 0.905 | 0.461 | 0.890 | 0.781 | 0.219 | 0.130 | 0.556 | 1.000 | 0.160 | 0.000 |
-| final_no_external | 0.947 | 0.476 | 0.914 | 0.822 | 0.178 | 0.101 | 0.455 | 1.000 | 0.240 | 0.000 |
+| система           | judge_correct | token_f1 | citation_precision | citation_recall | unsupported_share | uncited_share | refusal_precision | refusal_recall | false_refusal_rate | answered_unanswerable_rate |
+| ----------------- | ------------- | -------- | ------------------ | --------------- | ----------------- | ------------- | ----------------- | -------------- | ------------------ | -------------------------- |
+| baseline          | 0.900         | 0.469    | 0.749              | 0.782           | 0.218             | 0.138         | 0.444             | 0.800          | 0.200              | 0.200                      |
+| final             | 0.905         | 0.461    | 0.890              | 0.781           | 0.219             | 0.130         | 0.556             | 1.000          | 0.160              | 0.000                      |
+| final_no_external | 0.947         | 0.476    | 0.914              | 0.822           | 0.178             | 0.101         | 0.455             | 1.000          | 0.240              | 0.000                      |
 
 - `baseline` без гейта отвечает на 1 из 5 вопросов без ответа (QA-23, `answered_unanswerable_rate` 0.200). `final` с гейтом не отвечает ни на один (0.000, `refusal_recall` 1.0).
 - `final` против `final_no_external`: внешний источник снизил `false_refusal_rate` с 0.240 до 0.160; по `errors.jsonl` он вернул QA-28 и QA-29. Цена: `judge_correct` 0.947 → 0.905, `citation_precision` 0.914 → 0.890, `unsupported_share` 0.178 → 0.219 (у `final` 10 случаев `unsupported_claims` против 8). QA-29 с внешним источником дан неверно (случай 2), а QA-28 верный по судье, но с неподкреплёнными утверждениями (случай 3).
