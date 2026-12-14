@@ -46,6 +46,7 @@ class AnswerPipeline:
         external_allowed: bool,
         context_k: int,
         context_chars: int,
+        deadline_s: float | None = None,
         observe: Observer | None = None,
     ) -> None:
         self.local = local
@@ -55,6 +56,7 @@ class AnswerPipeline:
         self.external_allowed = external_allowed
         self.context_k = context_k
         self.context_chars = context_chars
+        self.deadline_s = deadline_s
         self.observe = observe
 
     @contextmanager
@@ -100,11 +102,15 @@ class AnswerPipeline:
         status: Status = {}
         retrieved: tuple[Passage, ...] = ()
         try:
-            merged, status = await self._candidates(question, k, external)
-            retrieved = tuple(merged[:k])
-            return await self._answer(question, self._evidence(merged), status, retrieved)
+            async with asyncio.timeout(self.deadline_s):
+                merged, status = await self._candidates(question, k, external)
+                retrieved = tuple(merged[:k])
+                return await self._answer(question, self._evidence(merged), status, retrieved)
         except ModelUnavailable as e:
             log.error("model unavailable: %s", e)
+            return _refusal("model_unavailable", status, retrieved)
+        except TimeoutError:
+            log.error("ask: no answer within %.1f s", self.deadline_s)
             return _refusal("model_unavailable", status, retrieved)
 
     async def _answer(

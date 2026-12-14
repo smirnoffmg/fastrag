@@ -108,3 +108,18 @@ async def test_doc_id_is_the_file_name_without_extension_and_a_repeat_is_reporte
     assert {c.doc_id for c in load_index(tmp_path / "index").chunks} == {"A-HR-001", "A-HR-002"}
     assert [(e.path, e.stage) for e in result.errors] == [("sub/A-HR-001.md", "load")]
     assert "duplicate doc_id" in result.errors[0].message
+
+
+@pytest.mark.anyio
+async def test_dataset_root_indexes_only_its_documents_folder(tmp_path: Path) -> None:
+    data = tmp_path / "Dataset_B"
+    (data / "documents").mkdir(parents=True)
+    (data / "documents" / "B-HR-001.txt").write_text("Отпуск 28 дней.", encoding="utf-8")
+    (data / "README.md").write_text("# Dataset B", encoding="utf-8")
+    (data / "manifest.jsonl").write_text("{}", encoding="utf-8")
+
+    result = await build_index(
+        data, tmp_path / "index", ChunkingSettings(1600, 200), LengthEmbedder()
+    )
+
+    assert (result.documents, result.errors) == (1, [])

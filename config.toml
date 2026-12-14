@@ -38,6 +38,9 @@ llm_timeout_s = 50.0
 
 [generation]
 context_chars = 8000
+# The whole /ask, retrieval through generation, ends by then with status "error";
+# each stage's own timeout alone would let their sum pass the contract's 60 s.
+deadline_s = 55.0
 
 [external]
 enabled = true

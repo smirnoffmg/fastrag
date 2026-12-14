@@ -14,6 +14,10 @@ from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
+# Wikimedia answers automated clients without a contact with HTTP 403, and the
+# check contract gives the stand no variable to set one.
+DEFAULT_USER_AGENT = "fastrag/0.1 (https://github.com/smirnoffmg/fastrag)"
+
 
 class ConfigError(ValueError):
     pass
@@ -54,6 +58,7 @@ class ModelSettings:
 @dataclass(frozen=True, slots=True)
 class GenerationSettings:
     context_chars: int
+    deadline_s: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,13 +164,19 @@ def _worst_case_s(s: ExternalSourceSettings) -> float:
     return s.timeout_s * (s.retries + 1) + s.backoff_s * (2.0**s.retries - 1)
 
 
+_TRUE = frozenset({"true", "1", "yes", "on"})
+_FALSE = frozenset({"false", "0", "no", "off"})
+
+
 def _flag(env: Mapping[str, str], name: str) -> bool | None:
     if name not in env:
         return None
     value = env[name].strip().lower()
-    if value not in ("true", "false"):
-        raise ConfigError(f"{name}: expected true or false, got {env[name]!r}")
-    return value == "true"
+    if value in _TRUE:
+        return True
+    if value in _FALSE:
+        return False
+    raise ConfigError(f"{name}: expected true or false, got {env[name]!r}")
 
 
 def _seconds(env: Mapping[str, str], name: str) -> float | None:
@@ -255,7 +266,7 @@ def load_settings(toml_text: str, env: Mapping[str, str]) -> Settings:
         llm_base_url=env.get("LLM_BASE_URL", "http://localhost:11434/v1"),
         llm_api_key=env.get("LLM_API_KEY"),
         mlflow_tracking_uri=env.get("MLFLOW_TRACKING_URI"),
-        external_user_agent=env.get("EXTERNAL_USER_AGENT", "fastrag-prototype/0.1"),
+        external_user_agent=env.get("EXTERNAL_USER_AGENT", DEFAULT_USER_AGENT),
     )
 
 

@@ -31,6 +31,7 @@ llm_timeout_s = 120.0
 
 [generation]
 context_chars = 8000
+deadline_s = 55.0
 
 [external]
 enabled = true
@@ -195,3 +196,20 @@ def test_source_whose_retries_cannot_finish_before_the_deadline_is_rejected() ->
     # 1.0 * 3 attempts + 0.5 + 1.0 backoff = 4.5 s against a 4.0 s deadline.
     with pytest.raises(ConfigError, match="wikipedia.*4.5.*4.0"):
         load_settings(TOML.replace("deadline_s = 6.0", "deadline_s = 4.0"), {})
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("1", True), ("0", False), ("yes", True), ("no", False), ("on", True), ("off", False)],
+)
+def test_external_enabled_accepts_common_boolean_spellings(value: str, expected: bool) -> None:
+    assert load_settings(TOML, {"EXTERNAL_ENABLED": value}).external.enabled is expected
+
+
+def test_default_user_agent_carries_a_contact() -> None:
+    ua = load_settings(TOML, {}).external_user_agent
+    assert "https://" in ua
+
+
+def test_ask_deadline_comes_from_toml() -> None:
+    assert load_settings(TOML, {}).generation.deadline_s == 55.0

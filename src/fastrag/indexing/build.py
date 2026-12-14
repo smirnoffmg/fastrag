@@ -53,6 +53,13 @@ def _read_document(path: Path) -> Document:
     return Document(id=path.stem, title=path.stem, sha256=sha256(path), sections=sections)
 
 
+def _documents_root(dataset: Path) -> Path:
+    """A dataset as delivered keeps its documents in documents/ next to a README
+    and manifest.jsonl that are not documents themselves."""
+    documents = dataset / "documents"
+    return documents if documents.is_dir() else dataset
+
+
 def _next_version(index_dir: Path) -> Path:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
     return index_dir / f"v{stamp}"
@@ -67,6 +74,7 @@ async def build_index(
     documents: list[Document] = []
     chunks: list[Chunk] = []
     seen: set[str] = set()
+    dataset = _documents_root(dataset)
     for path in walk(dataset):
         rel = path.relative_to(dataset).as_posix()
         stage: Stage = "load"

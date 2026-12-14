@@ -165,6 +165,7 @@ def answer_pipeline(
         external_allowed=settings.external.enabled,
         context_k=settings.retrieval.context_k,
         context_chars=settings.generation.context_chars,
+        deadline_s=settings.generation.deadline_s,
         observe=observe,
     )
 

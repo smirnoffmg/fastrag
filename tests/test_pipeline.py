@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from fastrag.domain import Origin, Passage
@@ -327,3 +329,24 @@ async def test_deadline_miss_is_reported_as_timeout() -> None:
     ext = FixedExternal([], {"wikipedia": "timeout"})
     answer = await pipeline(FixedSource([p("vac#0", 0.9)]), ext, ScriptedLLM("x [S1].")).ask("q")
     assert answer.external == {"wikipedia": "timeout"}
+
+
+@pytest.mark.anyio
+async def test_slow_model_is_cut_at_the_deadline_and_keeps_retrieved() -> None:
+    class Slow:
+        async def complete(self, prompt: Prompt) -> str:
+            await asyncio.sleep(10)
+            return "late [S1]."
+
+    answer = await AnswerPipeline(
+        local=FixedSource([p("a#0", 0.9)]),
+        external=None,
+        llm=Slow(),
+        threshold=0.5,
+        external_allowed=False,
+        context_k=3,
+        context_chars=4000,
+        deadline_s=0.05,
+    ).ask("q")
+    assert answer.reason == "model_unavailable"
+    assert [x.chunk_id for x in answer.retrieved] == ["a#0"]
