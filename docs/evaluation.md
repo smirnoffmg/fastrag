@@ -3,7 +3,6 @@
 Скрипт оценки прогоняет dev-набор через то же ядро, что и `POST /ask`, и сравнивает три системы: `baseline` (BM25 сразу в ту же модель, без гейта), `final` и `final_no_external` (без внешних источников). `final` обращается к внешним источникам только для вопросов с `mode: local_plus_external`, как это делает эксперт через `/ask`.
 
 ```sh
-make eval DEV=/path/to/eval_questions_A.jsonl   # в Docker, с судьёй
 uv run fastrag eval --dev dev.jsonl             # поиск и ответы, без судьи
 uv run fastrag eval --dev dev.jsonl --judge     # плюс LLM-судья (по умолчанию модель из config.toml)
 uv run fastrag eval --dev dev.jsonl --judge qwen2.5:7b --repeats 3

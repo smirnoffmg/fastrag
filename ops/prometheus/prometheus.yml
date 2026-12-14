@@ -4,4 +4,4 @@ global:
 scrape_configs:
   - job_name: fastrag
     static_configs:
-      - targets: ["fastrag:8000"]
+      - targets: ["host.docker.internal:8000"]
