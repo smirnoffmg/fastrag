@@ -7,294 +7,369 @@
   <title>fastrag</title>
   <style>
     :root {
-      --paper: #f4f6f9;
-      --sheet: #ffffff;
-      --ink: #1d2733;
-      --muted: #5b6878;
-      --rule: #cbd3de;
-      --blue: #2450b8;
-      --marker: #ffe58a;
-      --refusal-bg: #fbf0d9;
-      --refusal-ink: #7a4e00;
-      --error-ink: #9b1c1c;
+      --page: #f6f7f5;
+      --card: #ffffff;
+      --ink: #1f2a2e;
+      --muted: #66737a;
+      --rule: #dde2e0;
+      --accent: #1d4f91;
+      --marker: #fff0a0;
+      --warn: #8a5a00;
+      --error: #a12a2a;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PT Sans", Roboto, sans-serif;
-      --serif: "PT Serif", Charter, Georgia, "Times New Roman", serif;
+      --serif: "PT Serif", Charter, Georgia, serif;
     }
 
     * {
       box-sizing: border-box;
     }
 
+    html,
+    body {
+      height: 100%;
+    }
+
     body {
       margin: 0;
-      background: var(--paper);
+      background: var(--page);
       color: var(--ink);
       font: 16px/1.5 var(--sans);
+      display: flex;
+      flex-direction: column;
     }
 
-    main {
-      max-width: 1120px;
+    .column {
+      width: 100%;
+      max-width: 720px;
       margin: 0 auto;
-      padding: 32px 24px 64px;
+      padding: 0 20px;
     }
 
-    h1 {
-      font-size: 1.5rem;
-      line-height: 1.25;
-      margin: 0 0 4px;
-      font-weight: 650;
+    #thread {
+      flex: 1;
+      padding-top: 40px;
     }
 
-    .lede {
+    .empty {
+      margin-top: 18vh;
+    }
+
+    .empty h1 {
+      font: 600 1.75rem/1.25 var(--sans);
+      letter-spacing: -0.01em;
+      margin: 0 0 20px;
+    }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .examples button {
+      font: inherit;
+      font-size: .9375rem;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--rule);
+      border-radius: 18px;
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+
+    .examples button:hover {
+      border-color: var(--accent);
+    }
+
+    .turn {
+      scroll-margin-top: 12px;
+      padding: 28px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .turn:last-child {
+      border-bottom: 0;
+    }
+
+    .question {
+      font: 600 1.125rem/1.4 var(--sans);
+      margin: 0 0 14px;
+      overflow-wrap: anywhere;
+    }
+
+    .answer {
+      font: 1.125rem/1.7 var(--serif);
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .cite {
+      font: 600 .75rem/1 var(--sans);
+      color: var(--accent);
+      background: none;
+      border: 0;
+      padding: 0 2px;
+      vertical-align: super;
+      cursor: pointer;
+    }
+
+    .cite:hover,
+    .cite:focus-visible {
+      background: var(--marker);
+    }
+
+    .pending {
       color: var(--muted);
-      margin: 0 0 24px;
-      max-width: 62ch;
+      margin: 0;
+    }
+
+    .pending::after {
+      content: "";
+      display: inline-block;
+      width: 1.2em;
+      text-align: left;
+      animation: dots 1.2s steps(4) infinite;
+    }
+
+    @keyframes dots {
+      0% { content: ""; }
+      25% { content: "."; }
+      50% { content: ".."; }
+      75% { content: "..."; }
+    }
+
+    .refusal {
+      font: 1.125rem/1.6 var(--serif);
+      color: var(--warn);
+      margin: 0;
+    }
+
+    .error {
+      color: var(--error);
+      margin: 0;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: .875rem;
+      margin: 10px 0 0;
+    }
+
+    .sources {
+      list-style: none;
+      margin: 18px 0 0;
+      padding: 0;
+    }
+
+    .source {
+      display: grid;
+      grid-template-columns: 1.5em 1fr;
+      padding: 6px 8px;
+      margin: 0 -8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .source.lit {
+      background: var(--marker);
+    }
+
+    .source .n {
+      font-weight: 600;
+      color: var(--accent);
+      font-size: .875rem;
+    }
+
+    .source .doc {
+      font-size: .875rem;
+      font-weight: 600;
+    }
+
+    .source .doc a {
+      color: var(--accent);
+    }
+
+    .source .from {
+      color: var(--muted);
+      font-size: .8125rem;
+      font-weight: 400;
+      margin-left: 6px;
+    }
+
+    .source .text {
+      grid-column: 2;
+      font: .9375rem/1.55 var(--serif);
+      color: #3a464c;
+      margin: 2px 0 0;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .source.open .text {
+      display: block;
+    }
+
+    details {
+      margin-top: 14px;
+      font-size: .875rem;
+      color: var(--muted);
+    }
+
+    summary {
+      cursor: pointer;
+      width: fit-content;
+    }
+
+    details ol {
+      margin: 8px 0 0;
+      padding-left: 1.5em;
+    }
+
+    details li {
+      margin-bottom: 6px;
+      overflow-wrap: anywhere;
+    }
+
+    details li b {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    footer {
+      position: sticky;
+      bottom: 0;
+      background: linear-gradient(to bottom, rgba(246, 247, 245, 0), var(--page) 24px);
+      padding: 24px 0 20px;
     }
 
     form {
-      background: var(--sheet);
+      background: var(--card);
       border: 1px solid var(--rule);
-      border-radius: 6px;
-      padding: 16px;
+      border-radius: 14px;
+      padding: 10px 10px 10px 16px;
+      box-shadow: 0 2px 10px rgba(31, 42, 46, .06);
+    }
+
+    form:focus-within {
+      border-color: var(--accent);
     }
 
     textarea {
+      display: block;
       width: 100%;
-      min-height: 84px;
-      resize: vertical;
-      font: 1.0625rem/1.45 var(--sans);
-      color: var(--ink);
-      border: 1px solid var(--rule);
-      border-radius: 4px;
-      padding: 10px 12px;
-    }
-
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px 24px;
-      margin-top: 12px;
-    }
-
-    fieldset {
       border: 0;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px 16px;
+      outline: 0;
+      resize: none;
+      font: inherit;
+      font-size: 1.0625rem;
+      color: var(--ink);
+      background: none;
+      padding: 6px 0;
+      max-height: 40vh;
     }
 
-    legend {
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    .wiki {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: .875rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .wiki input {
+      appearance: none;
+      width: 30px;
+      height: 18px;
+      margin: 0;
+      border-radius: 9px;
+      background: var(--rule);
+      position: relative;
+      cursor: pointer;
+      transition: background .15s;
+    }
+
+    .wiki input::before {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform .15s;
+    }
+
+    .wiki input:checked {
+      background: var(--accent);
+    }
+
+    .wiki input:checked::before {
+      transform: translateX(12px);
+    }
+
+    .wiki input:checked+span {
+      color: var(--ink);
+    }
+
+    button[type="submit"] {
+      margin-left: auto;
+      font: 600 .9375rem/1 var(--sans);
+      color: #fff;
+      background: var(--accent);
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+
+    button[type="submit"]:disabled {
+      opacity: .45;
+      cursor: default;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    textarea:focus-visible {
+      outline: 0;
+    }
+
+    .visually-hidden {
       position: absolute;
       width: 1px;
       height: 1px;
       overflow: hidden;
       clip: rect(0 0 0 0);
-    }
-
-    label {
-      cursor: pointer;
-    }
-
-    .topk input {
-      width: 3.5em;
-      font: inherit;
-      padding: 2px 4px;
-      border: 1px solid var(--rule);
-      border-radius: 4px;
-    }
-
-    button[type="submit"] {
-      margin-left: auto;
-      font: 600 1rem var(--sans);
-      color: #fff;
-      background: var(--blue);
-      border: 0;
-      border-radius: 4px;
-      padding: 9px 20px;
-      cursor: pointer;
-    }
-
-    button[type="submit"]:disabled {
-      opacity: .6;
-      cursor: progress;
-    }
-
-    :focus-visible {
-      outline: 3px solid var(--blue);
-      outline-offset: 2px;
-    }
-
-    .hint {
-      color: var(--muted);
-      font-size: .875rem;
-    }
-
-    #result {
-      margin-top: 28px;
-    }
-
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 340px;
-      gap: 32px;
-      align-items: start;
-    }
-
-    .status {
-      font-size: .9375rem;
-      color: var(--muted);
-      margin: 0 0 8px;
-    }
-
-    .answer {
-      font: 1.1875rem/1.65 var(--serif);
-      max-width: 62ch;
-      margin: 0;
-      white-space: pre-wrap;
-    }
-
-    .cite {
-      font: 600 .8125rem/1 var(--sans);
-      color: var(--blue);
-      background: #e6ecf9;
-      border: 1px solid #b9c8ec;
-      border-radius: 3px;
-      padding: 2px 5px;
-      margin: 0 1px;
-      cursor: pointer;
-      vertical-align: 2px;
-    }
-
-    .cite.unknown {
-      color: var(--error-ink);
-      background: #fbe9e9;
-      border-color: #e7b9b9;
-      cursor: default;
-    }
-
-    .notice {
-      border-radius: 6px;
-      padding: 14px 16px;
-      max-width: 62ch;
-    }
-
-    .notice.refusal {
-      background: var(--refusal-bg);
-      color: var(--refusal-ink);
-    }
-
-    .notice.error {
-      background: #fbe9e9;
-      color: var(--error-ink);
-    }
-
-    .notice p {
-      margin: 0;
-    }
-
-    .notice p+p {
-      margin-top: 6px;
-    }
-
-    aside h2,
-    details summary {
-      font-size: 1rem;
-      font-weight: 650;
-      margin: 0 0 8px;
-    }
-
-    .sources {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .source {
-      border-left: 3px solid var(--rule);
-      padding: 6px 0 6px 12px;
-      margin-bottom: 12px;
-      transition: background-color .2s, border-color .2s;
-    }
-
-    .source.lit {
-      background: var(--marker);
-      border-left-color: #c9a300;
-    }
-
-    .source .tag {
-      font-weight: 650;
-      color: var(--blue);
-      margin-right: 6px;
-    }
-
-    .source .doc {
-      font-weight: 600;
-    }
-
-    .source .kind {
-      color: var(--muted);
-      font-size: .8125rem;
-    }
-
-    .source p {
-      margin: 4px 0 0;
-      font: .9375rem/1.5 var(--serif);
-      color: #2e3a49;
-    }
-
-    .source a {
-      color: var(--blue);
-    }
-
-    details {
-      margin-top: 28px;
-    }
-
-    details summary {
-      cursor: pointer;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: .875rem;
-      margin-top: 8px;
-    }
-
-    th,
-    td {
-      text-align: left;
-      vertical-align: top;
-      padding: 6px 8px;
-      border-bottom: 1px solid var(--rule);
-    }
-
-    th {
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    td.num {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
 
-    @media (max-width: 820px) {
-      .layout {
-        grid-template-columns: 1fr;
-      }
-
-      button[type="submit"] {
-        margin-left: 0;
-      }
-    }
-
     @media (prefers-reduced-motion: reduce) {
-      .source {
+      .pending::after {
+        animation: none;
+        content: "...";
+      }
+
+      .wiki input,
+      .wiki input::before {
         transition: none;
       }
     }
@@ -302,43 +377,41 @@
 </head>
 
 <body>
-  <main>
-    <h1>Вопрос к базе документов</h1>
-    <p class="lede">Ответ строится только по найденным фрагментам. Ссылка в квадратных скобках подсвечивает фрагмент, на
-      который она опирается. Если фактов нет, система отказывается отвечать.</p>
+  <main id="thread" class="column" aria-live="polite">
+    <section class="empty" id="empty">
+      <h1>Что найти в документах организации?</h1>
+      <ul class="examples">
+        <li><button type="button">В какие дни выплачивается зарплата?</button></li>
+        <li><button type="button">Сколько дней длится ежегодный отпуск?</button></li>
+        <li><button type="button">Как настроить PhonerLite?</button></li>
+      </ul>
+    </section>
+  </main>
 
+  <footer class="column">
     <form id="ask">
-      <label for="question" class="hint">Вопрос</label>
-      <textarea id="question" name="question" required maxlength="2000"
-        placeholder="Например: в какие дни месяца выплачивается заработная плата?"></textarea>
-      <div class="controls">
-        <fieldset>
-          <legend>Где искать</legend>
-          <label><input type="radio" name="mode" value="local_only" checked> Только документы организации</label>
-          <label><input type="radio" name="mode" value="local_plus_external"> Документы и Википедия</label>
-        </fieldset>
-        <label class="topk">Фрагментов: <input type="number" name="top_k" value="5" min="1" max="50"></label>
+      <label for="question" class="visually-hidden">Вопрос</label>
+      <textarea id="question" name="question" rows="1" maxlength="2000" required
+        placeholder="Задайте вопрос"></textarea>
+      <div class="bar">
+        <label class="wiki"><input type="checkbox" name="wiki"><span>Искать и в Википедии</span></label>
         <button type="submit">Спросить</button>
       </div>
-      <p class="hint">Ctrl+Enter отправляет вопрос. Ответ локальной модели занимает до минуты.</p>
     </form>
-
-    <section id="result" aria-live="polite"></section>
-  </main>
+  </footer>
 
   <script>
     const LABEL_GROUP = /\[\s*([Ss]\d+(?:\s*[,;]\s*[Ss]\d+)*)\s*\]/g;
-    const EXTERNAL = {
-      ok: "Википедия ответила.",
-      disabled: "",
-      unavailable: "Википедия недоступна, ответ построен по документам организации.",
-      timeout: "Википедия не ответила вовремя, ответ построен по документам организации.",
-      error: "Ошибка при обращении к Википедии, ответ построен по документам организации.",
+    const WIKI_MISSED = {
+      unavailable: "Википедия недоступна, ответ только по документам.",
+      timeout: "Википедия не ответила вовремя, ответ только по документам.",
+      error: "Википедия вернула ошибку, ответ только по документам.",
     };
 
+    const thread = document.getElementById("thread");
     const form = document.getElementById("ask");
-    const result = document.getElementById("result");
-    const button = form.querySelector("button[type=submit]");
+    const input = form.question;
+    const send = form.querySelector("button[type=submit]");
 
     function el(tag, attrs = {}, ...children) {
       const node = document.createElement(tag);
@@ -362,30 +435,24 @@
       return order;
     }
 
-    const num = (x, digits) => x.toFixed(digits).replace(".", ",");
-
-    function light(index, on) {
-      const item = document.getElementById("src-" + index);
-      if (item) item.classList.toggle("lit", on);
-    }
-
-    function renderAnswer(text, order, sourceCount) {
+    function renderAnswer(text, order, items) {
       const p = el("p", { class: "answer" });
       let last = 0;
       for (const m of text.matchAll(LABEL_GROUP)) {
-        p.append(text.slice(last, m.index));
+        p.append(text.slice(last, m.index).replace(/\s+$/, ""));
         for (const label of m[1].split(/\s*[,;]\s*/)) {
           const i = order.indexOf(label.toUpperCase());
-          if (i < sourceCount) {
-            const b = el("button", { type: "button", class: "cite", "aria-describedby": "src-" + i }, label.toUpperCase());
-            for (const [ev, on] of [["mouseenter", true], ["mouseleave", false], ["focus", true], ["blur", false]]) {
-              b.addEventListener(ev, () => light(i, on));
-            }
-            b.addEventListener("click", () => document.getElementById("src-" + i).scrollIntoView({ block: "nearest", behavior: "smooth" }));
-            p.append(b);
-          } else {
-            p.append(el("span", { class: "cite unknown", title: "Источник не найден в ответе сервиса" }, label.toUpperCase()));
+          if (i < 0 || i >= items.length) continue;
+          const source = items[i];
+          const b = el("button", { type: "button", class: "cite", "aria-label": `Источник ${i + 1}` }, String(i + 1));
+          for (const [ev, on] of [["mouseenter", true], ["mouseleave", false], ["focus", true], ["blur", false]]) {
+            b.addEventListener(ev, () => source.classList.toggle("lit", on));
           }
+          b.addEventListener("click", () => {
+            source.classList.add("open");
+            source.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          });
+          p.append(b);
         }
         last = m.index + m[0].length;
       }
@@ -393,85 +460,100 @@
       return p;
     }
 
-    function renderSources(sources, order) {
-      const list = el("ol", { class: "sources" });
-      sources.forEach((s, i) => {
-        const title = s.url ? el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.doc_id) : s.doc_id;
-        list.append(el("li", { class: "source", id: "src-" + i },
-          el("span", { class: "tag" }, order[i] || ""),
-          el("span", { class: "doc" }, title), " ",
-          el("span", { class: "kind" }, s.source_type === "external" ? "внешний источник" : "документ организации"),
-          el("p", {}, s.excerpt + "…")));
-      });
-      return el("aside", {}, el("h2", {}, "Источники"), list);
+    function renderSources(sources) {
+      return el("ol", { class: "sources" }, ...sources.map((s, i) => {
+        const name = s.url ? el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.doc_id) : s.doc_id;
+        const item = el("li", { class: "source", tabindex: "0", "aria-expanded": "false" },
+          el("span", { class: "n" }, String(i + 1)),
+          el("span", { class: "doc" }, name, s.source_type === "external" ? el("span", { class: "from" }, "Википедия") : ""),
+          el("p", { class: "text" }, s.excerpt));
+        const toggle = (e) => {
+          if (e.target.closest("a")) return;
+          const open = item.classList.toggle("open");
+          item.setAttribute("aria-expanded", String(open));
+        };
+        item.addEventListener("click", toggle);
+        item.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
+        return item;
+      }));
     }
 
-    function renderRetrieved(retrieved) {
-      const rows = retrieved.map(r => el("tr", {},
-        el("td", { class: "num" }, String(r.rank)),
-        el("td", {}, r.doc_id),
-        el("td", { class: "num" }, num(r.score, 3)),
-        el("td", {}, r.excerpt.slice(0, 160) + "…")));
+    function renderFound(retrieved) {
       return el("details", {},
-        el("summary", {}, `Что нашёл поиск: ${retrieved.length} фрагментов`),
-        el("table", {},
-          el("thead", {}, el("tr", {}, el("th", {}, "№"), el("th", {}, "Документ"), el("th", {}, "Скор"), el("th", {}, "Начало фрагмента"))),
-          el("tbody", {}, ...rows)));
+        el("summary", {}, "Что нашёл поиск"),
+        el("ol", {}, ...retrieved.map(r =>
+          el("li", {}, el("b", {}, r.doc_id), " ", r.excerpt.slice(0, 140) + "…"))));
     }
 
-    function render(data, seconds) {
-      result.replaceChildren();
-      const ext = EXTERNAL[data.external_source?.status] || "";
-      const meta = el("p", { class: "status" }, `Ответ за ${seconds} с. ${ext}`);
-
-      let main;
+    function render(slot, data, wiki) {
+      const parts = [];
       if (data.status === "answered") {
         const order = labelOrder(data.answer);
-        main = el("div", { class: "layout" },
-          el("div", {}, meta, renderAnswer(data.answer, order, data.sources.length)),
-          renderSources(data.sources, order));
+        const list = renderSources(data.sources);
+        parts.push(renderAnswer(data.answer, order, [...list.children]), list);
       } else if (data.status === "insufficient_evidence") {
-        const best = data.retrieved[0];
-        main = el("div", {}, meta, el("div", { class: "notice refusal" },
-          el("p", {}, "В документах нет фактов для ответа на этот вопрос, поэтому система не отвечает."),
-          best ? el("p", {}, `Ближе всего фрагмент из ${best.doc_id}, скор ${num(best.score, 3)}.`) : ""));
+        parts.push(el("p", { class: "refusal" }, "В документах нет ответа на этот вопрос."));
       } else {
-        main = el("div", { class: "notice error" },
-          el("p", {}, "Модель не ответила, ответ не построен. Повторите вопрос через минуту."),
-          data.error_message ? el("p", {}, data.error_message) : "");
+        parts.push(el("p", { class: "error" }, "Модель не ответила. Повторите вопрос через минуту."));
       }
-      result.append(main);
-      if (data.retrieved?.length) result.append(renderRetrieved(data.retrieved));
+      const missed = wiki ? WIKI_MISSED[data.external_source?.status] : null;
+      if (missed) parts.push(el("p", { class: "note" }, missed));
+      if (data.retrieved?.length) parts.push(renderFound(data.retrieved));
+      slot.replaceChildren(...parts);
     }
 
-    function fail(message) {
-      result.replaceChildren(el("div", { class: "notice error" }, el("p", {}, message)));
+    function resize() {
+      input.style.height = "auto";
+      input.style.height = input.scrollHeight + "px";
     }
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const fd = new FormData(form);
-      const body = { question: fd.get("question").trim(), mode: fd.get("mode"), top_k: Number(fd.get("top_k")) };
-      if (!body.question) return;
-      button.disabled = true;
-      button.textContent = "Ищу ответ…";
-      const start = performance.now();
+    async function ask(question, wiki) {
+      document.getElementById("empty")?.remove();
+      const slot = el("div", {}, el("p", { class: "pending" }, "Ищу в документах"));
+      const turn = el("article", { class: "turn" }, el("h2", { class: "question" }, question), slot);
+      thread.append(turn);
+      turn.scrollIntoView({ block: "start", behavior: "smooth" });
+      send.disabled = true;
       try {
-        const res = await fetch("/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-        const data = await res.json();
-        if (res.status === 422) fail("Вопрос не принят: он пустой или длиннее 2000 символов, либо число фрагментов вне 1–50.");
-        else render(data, num((performance.now() - start) / 1000, 1));
+        const res = await fetch("/ask", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question, mode: wiki ? "local_plus_external" : "local_only" }),
+        });
+        if (res.status === 422) {
+          slot.replaceChildren(el("p", { class: "error" }, "Вопрос длиннее 2000 символов. Сократите его."));
+        } else {
+          render(slot, await res.json(), wiki);
+        }
+        turn.scrollIntoView({ block: "start", behavior: "smooth" });
       } catch {
-        fail("Сервис не ответил. Проверьте, что он запущен: GET /health должен отвечать 200.");
+        slot.replaceChildren(el("p", { class: "error" }, "Сервис недоступен. Проверьте, что он запущен."));
       } finally {
-        button.disabled = false;
-        button.textContent = "Спросить";
+        send.disabled = false;
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const question = input.value.trim();
+      if (!question || send.disabled) return;
+      input.value = "";
+      resize();
+      ask(question, form.wiki.checked);
+    });
+
+    input.addEventListener("input", resize);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        form.requestSubmit();
       }
     });
 
-    form.question.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit();
-    });
+    for (const b of document.querySelectorAll(".examples button")) {
+      b.addEventListener("click", () => ask(b.textContent, form.wiki.checked));
+    }
+    input.focus();
   </script>
 </body>
 

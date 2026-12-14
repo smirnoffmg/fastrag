@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastmcp.utilities.lifespan import combine_lifespans
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
 
+from fastrag.api.excerpt import focused_excerpt
 from fastrag.api.mcp import build_mcp
 from fastrag.api.schemas import (
     AnswerOut,
@@ -26,6 +27,7 @@ from fastrag.api.schemas import (
     SourceOut,
 )
 from fastrag.domain import Answer, Passage, SourceStatus
+from fastrag.generation.citations import labels_in, sentence_labels
 from fastrag.observability import BreakerCollector, make_metrics
 from fastrag.pipeline import Observer
 from fastrag.ports import ModelUnavailable
@@ -90,16 +92,30 @@ def external_source_out(statuses: ExternalStatus) -> ExternalSourceOut:
     return ExternalSourceOut(used=False, status="disabled")
 
 
+def _claims(answer: str, count: int) -> list[list[str]]:
+    """Answer sentences per citation. Citations follow the order in which their
+    labels first appear in the answer, so the n-th distinct label is the n-th."""
+    order = list(dict.fromkeys(labels_in(answer)))
+    claims: list[list[str]] = [[] for _ in range(count)]
+    for sentence, labels in sentence_labels(answer):
+        for label in dict.fromkeys(labels):
+            i = order.index(label)
+            if i < count:
+                claims[i].append(sentence)
+    return claims
+
+
 def answer_out(a: Answer) -> AnswerOut:
     by_chunk = {p.chunk_id: p for p in a.evidence}
+    claims = _claims(a.text, len(a.citations))
     sources = [
         SourceOut(
             doc_id=c.doc_id if c.origin == "local" else c.title,
             source_type=c.origin,
-            excerpt=_excerpt(by_chunk[c.chunk_id].text),
+            excerpt=focused_excerpt(by_chunk[c.chunk_id].text, claims[i], EXCERPT_CHARS),
             url=c.locator if c.origin == "external" else None,
         )
-        for c in a.citations
+        for i, c in enumerate(a.citations)
     ]
     retrieved = [
         RetrievedOut(

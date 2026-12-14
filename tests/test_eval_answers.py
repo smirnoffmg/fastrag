@@ -4,10 +4,10 @@ from fastrag.domain import Answer, Citation
 from fastrag.evaluation.answers import (
     agreement,
     doc_citation_scores,
-    sentence_labels,
     token_f1,
     uncited_share,
 )
+from fastrag.generation.citations import sentence_labels
 
 
 def test_labels_attach_to_their_sentence_even_after_the_full_stop() -> None:

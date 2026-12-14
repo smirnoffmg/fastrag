@@ -15,12 +15,12 @@ from fastrag.evaluation.answers import (
     agreement,
     cited_docs,
     doc_citation_scores,
-    sentence_labels,
     token_f1,
     uncited_share,
 )
 from fastrag.evaluation.judge import Judge
 from fastrag.evaluation.run import DevItem
+from fastrag.generation.citations import sentence_labels
 
 
 class Asker(Protocol):
