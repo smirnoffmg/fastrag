@@ -62,3 +62,27 @@
   \end{tikzpicture}
 \end{frame}
 
+
+% 6. Negative answers
+\begin{frame}{Если правильный ответ — «нет», система отказывает}
+  \begin{columns}[t]
+    \begin{column}{0.48\textwidth}
+      \textcolor{miptgrey}{Набор C предзащиты, 8 документов}\\[4pt]
+      «Можно ли посмотреть запись эфира на следующий день?»\\
+      В документе: запись не создаётся.\\[4pt]
+      Гейт пропускает фрагмент, модель отвечает \texttt{NO\_ANSWER}: «нет» она путает с «нет ответа».
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textcolor{miptgrey}{Правило «нет — тоже ответ» в промпте}\\[4pt]
+      \begin{tabular}{@{}lrr@{}}
+        & было & стало \\
+        \hline
+        ловушки C & 0 из 5 & \textbf{5 из 5} \\
+        ложные отказы A & 0,200 & 0,160 \\
+        верные ответы A & 0,950 & \textbf{0,905} \\
+        точность ссылок A & 0,900 & \textbf{0,788} \\
+      \end{tabular}\\[6pt]
+      Модель 7B дописывает выводы без ссылки. Правило не принято.
+    \end{column}
+  \end{columns}
+\end{frame}
