@@ -21,3 +21,4 @@ docs/presentation/*.xdv
 docs/presentation/numbers.tex
 docs/presentation/containers.pdf
 docs/presentation/fastrag.pdf
+data/
