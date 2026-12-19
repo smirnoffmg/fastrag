@@ -1,0 +1,64 @@
+% Backup slides for questions, after the closing slide.
+
+% 4. Indexing pipeline
+\begin{frame}{По одним и тем же фрагментам система ищет двумя способами}
+  \centering\vspace*{0.1cm}
+  \begin{tikzpicture}[
+      stage/.style={draw=miptblue,very thick,fill=miptlight,rounded corners=3pt,minimum width=2.6cm,minimum height=1.15cm,align=center,font=\normalsize\bfseries},
+      main/.style={stage,fill=miptblue,text=white},
+      note/.style={font=\footnotesize,text=miptgrey,align=center,text width=2.8cm},
+      arr/.style={-{Latex[length=2.5mm]},very thick,miptblue}]
+    \node[stage] (r) at (0,0) {Чтение};
+    \node[stage] (x) at (3.15,0) {Извлечение\\текста};
+    \node[stage] (c) at (6.3,0) {Разбиение\\на фрагменты};
+    \node[main] (l) at (9.6,1.25) {По словам\\BM25};
+    \node[main] (e) at (9.6,-1.25) {По смыслу\\bge-m3};
+    \draw[arr] (r) -- (x);
+    \draw[arr] (x) -- (c);
+    \draw[arr] (c.east) -- (l.west);
+    \draw[arr] (c.east) -- (e.west);
+    \node[note,below=0.15cm of r] {.docx, .md, .txt\\\texttt{doc\_id} = имя файла};
+    \node[note,below=0.15cm of x] {абзацы, таблицы,\\заголовки Word};
+    \node[note,below=0.15cm of c] {до 1600 знаков,\\перекрытие 200};
+    \node[note,right=0.1cm of l,text width=2.2cm,align=left] {считается\\при старте};
+    \node[note,right=0.1cm of e,text width=2.2cm,align=left] {векторы\\на диске};
+  \end{tikzpicture}
+
+  \vfill
+  \begin{tikzpicture}
+    \foreach \v/\t [count=\i] in {88/документов, 1236/фрагментов, 0/ошибок чтения, 104 с/на индексацию}
+      \node[align=center] at (\i*3.4,0) {{\LARGE\bfseries\textcolor{miptblue}{\v}}\\[2pt]{\small \t}};
+  \end{tikzpicture}
+
+  \vspace{0.3cm}
+  \small\textcolor{miptgrey}{Модели, промпт, порог и разбиение заморожены в \texttt{config.toml}. На стенде меняется только путь к данным.}
+\end{frame}
+
+% 5. Answer flow
+\begin{frame}{Модель отвечает только по пяти лучшим фрагментам}
+  \centering\vspace*{0.2cm}
+  \begin{tikzpicture}[
+      stage/.style={draw=miptblue,very thick,fill=miptlight,rounded corners=3pt,minimum width=2.25cm,minimum height=1.15cm,align=center,font=\normalsize\bfseries},
+      main/.style={stage,fill=miptblue,text=white},
+      note/.style={font=\footnotesize,text=miptgrey,align=center},
+      arr/.style={-{Latex[length=2.5mm]},very thick,miptblue}]
+    \node[stage] (l) at (0,0.9) {BM25};
+    \node[stage] (d) at (0,-0.9) {bge-m3};
+    \node[stage] (f) at (3,0) {Слияние\\RRF};
+    \node[stage] (k) at (5.8,0) {Реранкер};
+    \node[stage] (g) at (8.6,0) {Порог};
+    \node[main] (m) at (11.4,0) {LLM};
+    \node[stage,draw=miptgrey,fill=white] (no) at (7.0,-2.4) {Отказ};
+    \node[stage] (ch) at (11.4,-2.4) {Проверка\\ссылок};
+    \draw[arr] (l.east) -- node[note,above,pos=0.4] {50} (f);
+    \draw[arr] (d.east) -- node[note,below,pos=0.4] {50} (f);
+    \draw[arr] (f) -- node[note,above] {20} (k);
+    \draw[arr] (k) -- (g);
+    \draw[arr] (g) -- node[note,above] {5} (m);
+    \draw[arr] (m) -- (ch);
+    \draw[arr,miptgrey] (g) -- node[note,right=2pt] {ниже порога} (no);
+    \draw[arr,miptgrey] (ch) -- node[note,above=1pt] {нет ссылок} (no);
+    \node[note,above=0.1cm of m] {[S1], [S2]};
+  \end{tikzpicture}
+\end{frame}
+

@@ -26,6 +26,7 @@ class SourceOut(BaseModel):
     source_type: SourceType
     excerpt: str
     url: str | None
+    chunk_id: str
 
 
 class RetrievedOut(BaseModel):
@@ -34,6 +35,10 @@ class RetrievedOut(BaseModel):
     rank: int
     score: float
     excerpt: str
+    chunk_id: str
+    title: str
+    section: str | None
+    url: str | None
 
 
 class ExternalSourceOut(BaseModel):

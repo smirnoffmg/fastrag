@@ -71,6 +71,7 @@ def make_services(
             documents=documents,
             external_enabled=True,
             reindex=reindex_stub,
+            refusal_threshold=-0.972,
         )
 
     return factory
@@ -185,6 +186,7 @@ async def test_answered_body_has_sources_with_excerpts_and_retrieved_with_rank()
             "source_type": "local",
             "excerpt": "28 календарных дней",
             "url": None,
+            "chunk_id": "A-HR-001#0",
         }
     ]
     assert [(r["rank"], r["doc_id"], r["source_type"]) for r in body["retrieved"]] == [
@@ -192,6 +194,15 @@ async def test_answered_body_has_sources_with_excerpts_and_retrieved_with_rank()
         (2, "Отпуск", "external"),
     ]
     assert body["retrieved"][0]["score"] == 0.8
+
+
+@pytest.mark.anyio
+async def test_retrieved_names_the_chunk_the_title_and_the_external_link() -> None:
+    _, body = await call(create_app(fake_services), "POST", "/ask", {"question": "отпуск?"})
+    assert [(r["chunk_id"], r["title"], r["section"], r["url"]) for r in body["retrieved"]] == [
+        ("A-HR-001#0", "Отпуск", "Раздел 2", None),
+        ("wikipedia:7", "Отпуск", None, "https://ru.wikipedia.org/wiki/Отпуск"),
+    ]
 
 
 @pytest.mark.anyio
@@ -304,6 +315,12 @@ async def test_health_has_the_contract_fields() -> None:
     assert body["documents_indexed"] == 30
     assert body["external_enabled"] is True
     assert body["external"]["wikipedia"]["state"] == "closed"
+
+
+@pytest.mark.anyio
+async def test_health_reports_the_refusal_threshold() -> None:
+    _, body = await call(create_app(fake_services), "GET", "/health")
+    assert body["refusal_threshold"] == -0.972
 
 
 @pytest.mark.anyio

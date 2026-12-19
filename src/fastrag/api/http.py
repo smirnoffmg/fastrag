@@ -66,6 +66,7 @@ class Services:
     documents: int = 0
     external_enabled: bool = False
     reindex: Reindex | None = None
+    refusal_threshold: float | None = None
 
 
 ServicesFactory = Callable[[Observer], AbstractAsyncContextManager[Services]]
@@ -114,6 +115,7 @@ def answer_out(a: Answer) -> AnswerOut:
             source_type=c.origin,
             excerpt=focused_excerpt(by_chunk[c.chunk_id].text, claims[i], EXCERPT_CHARS),
             url=c.locator if c.origin == "external" else None,
+            chunk_id=c.chunk_id,
         )
         for i, c in enumerate(a.citations)
     ]
@@ -124,6 +126,10 @@ def answer_out(a: Answer) -> AnswerOut:
             rank=rank,
             score=p.score,
             excerpt=_excerpt(p.text),
+            chunk_id=p.chunk_id,
+            title=p.title,
+            section=p.locator or None if p.origin == "local" else None,
+            url=p.locator if p.origin == "external" else None,
         )
         for rank, p in enumerate(a.retrieved, start=1)
     ]
@@ -246,6 +252,7 @@ def create_app(services: ServicesFactory, registry: CollectorRegistry | None = N
             "documents_indexed": s.documents,
             "external_enabled": s.external_enabled,
             "external": {n: b.snapshot() for n, b in s.breakers.items()},
+            "refusal_threshold": s.refusal_threshold,
         }
 
     @app.get("/metrics", include_in_schema=False)

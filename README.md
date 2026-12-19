@@ -19,10 +19,10 @@
 
 1. Зависимости: `uv sync`.
 2. Модели в ollama, если своей конечной точки нет: установить [ollama](https://ollama.com), затем `ollama pull qwen2.5:7b` (генерация) и `ollama pull bge-m3` (эмбеддинги). Сервис ollama слушает `http://localhost:11434`.
-3. Окружение: `cp .env.example .env`, в нём указать `DATA_DIR` (каталог датасета: его корень или папку `documents/` внутри) и подключение к LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; для ollama из шага 2 ключ пустой, остальное как в примере). Сервис сам `.env` не читает, поэтому дальше переменные загружаются в оболочку: `set -a; . ./.env; set +a`.
-4. Веса реранкера заранее (около 2,3 ГБ, один раз; иначе они скачиваются при старте) и проверка эмбеддингов: `uv run fastrag models`. Команде нужны переменные из шага 3, `MODELS_DIR` - тот же, что и у сервиса.
-5. Старт: `uv run fastrag serve`. Готовность: `curl -s localhost:8000/health` отвечает 200.
-6. Индексация: `curl -s -X POST localhost:8000/index`. Тело `{"data_dir": "/путь"}` необязательно, без него берётся `DATA_DIR`.
+3. Окружение: `cp .env.example .env`, в нём указать `DATA_DIR` (каталог датасета: его корень или папку `documents/` внутри) и подключение к LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; для ollama из шага 2 ключ пустой, остальное как в примере). Сервис сам `.env` не читает, его передаёт `uv run --env-file .env`; цели Makefile делают это сами.
+4. Веса реранкера заранее (около 2,3 ГБ, один раз; иначе они скачиваются при старте) и проверка эмбеддингов: `make models`. `MODELS_DIR` у команды тот же, что и у сервиса.
+5. Старт: `make serve`. Готовность: `make health` (`curl -s localhost:8000/health`) отвечает 200.
+6. Индексация: `make index` (`curl -s -X POST localhost:8000/index`). Тело `{"data_dir": "/путь"}` необязательно, без него берётся `DATA_DIR`.
 7. Вопрос: пример ниже. Swagger с теми же запросами открывается на <http://localhost:8000/docs>, простой веб-интерфейс - на <http://localhost:8000/>.
 
 ```sh
@@ -34,7 +34,7 @@ curl -s localhost:8000/ask -H 'content-type: application/json' \
 
 | Эндпоинт         | Что делает                                                                                                                                                                                   |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`    | `status`, `index_ready`, `documents_indexed`, `external_enabled` и состояние circuit breaker внешних источников                                                                              |
+| `GET /health`    | `status`, `index_ready`, `documents_indexed`, `external_enabled`, состояние circuit breaker внешних источников и `refusal_threshold` (порог отказа на оценке реранкера)                      |
 | `POST /index`    | синхронная полная переиндексация; ответ `documents_indexed`, `chunks_indexed`, `elapsed_sec`, `documents_failed`, `errors_report`; при ошибке 400 и `error_message`, рабочий индекс остаётся |
 | `POST /ask`      | `mode` (`local_only` по умолчанию или `local_plus_external`), `top_k` (5); ответ `status`, `answer`, `sources`, `retrieved`, `external_source`                                               |
 | `GET /search?q=` | локальные фрагменты со скором реранкера                                                                                                                                                      |

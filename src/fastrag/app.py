@@ -208,6 +208,7 @@ async def services(
             len(index.chunks),
             index.documents,
             external_enabled=external is not None,
+            refusal_threshold=settings.gate.threshold,
         )
         lock = asyncio.Lock()
 

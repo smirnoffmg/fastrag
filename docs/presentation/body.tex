@@ -1,0 +1,140 @@
+\newcommand{\shot}[2]{\tikz\node[draw=miptgrey!50,line width=0.6pt,inner sep=0pt]{\includegraphics[#1]{#2}};}
+
+% 2. What the system does
+\begin{frame}{Система отвечает со ссылками на документы или отказывает}
+  \vspace*{0cm}
+  \begin{columns}[c]
+    \begin{column}{0.74\textwidth}
+      \shot{width=\linewidth}{shot-answer.png}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      \small\textcolor{miptgrey}{Номер ссылки ведёт к фрагменту регламента}
+    \end{column}
+  \end{columns}
+  \vspace{0.2cm}
+  \begin{columns}[c]
+    \begin{column}{0.74\textwidth}
+      \shot{width=\linewidth}{shot-refusal.png}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      \small\textcolor{miptgrey}{Факта нет в документах. Отказ без вызова модели}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% Summary
+\begin{frame}{Итоговая система лучше baseline в поиске, ответах и отказах}
+  \centering\vspace*{0.5cm}
+  \begin{tikzpicture}[tile/.style={draw=miptblue,very thick,rounded corners=4pt,minimum width=3.4cm,minimum height=3.3cm,align=center,text width=3.1cm}]
+    \node[tile] at (0,0) {{\huge\bfseries\textcolor{miptblue}{1,00}}\\[6pt]\small нужный документ на первом месте\\[6pt]\footnotesize\textcolor{miptgrey}{baseline 0,91}};
+    \node[tile] at (3.8,0) {{\huge\bfseries\textcolor{miptblue}{0,95}}\\[6pt]\small верных среди данных ответов\\[6pt]\footnotesize\textcolor{miptgrey}{baseline 0,90}};
+    \node[tile] at (7.6,0) {{\huge\bfseries\textcolor{miptblue}{0 из 5}}\\[6pt]\small ответов там, где ответа в документах нет\\[6pt]\footnotesize\textcolor{miptgrey}{baseline 1 из 5}};
+    \node[tile] at (11.4,0) {{\huge\bfseries\textcolor{miptblue}{0,90}}\\[6pt]\small ссылок подтверждают сказанное\\[6pt]\footnotesize\textcolor{miptgrey}{baseline 0,77}};
+  \end{tikzpicture}
+
+  \vspace{0.6cm}
+  \small\textcolor{miptgrey}{30 вопросов dev-набора Dataset A, локальная модель qwen2.5:7b на процессоре}
+\end{frame}
+
+% 8. Evaluation setup
+\begin{frame}{Три версии системы сравнивались на 30 вопросах заказчика}
+  \centering\vspace*{0.3cm}
+  \begin{tikzpicture}[x=0.33cm,y=0.62cm]
+    \foreach \n/\t/\c [count=\i] in {15/один документ/miptblue, 4/два документа/miptblue, 3/неоднозначные/miptblue, 3/нужна Википедия/miptblue, 5/ответа нет/miptgrey}{
+      \node[anchor=east,font=\normalsize] at (-0.4,-\i) {\t};
+      \fill[\c] (0,-\i-0.33) rectangle (\n,-\i+0.33);
+      \node[anchor=west,font=\normalsize\bfseries] at (\n+0.2,-\i) {\n};
+    }
+  \end{tikzpicture}
+
+  \vspace{0.5cm}
+  \begin{tikzpicture}[sys/.style={draw=miptgrey,very thick,rounded corners=3pt,minimum width=3.8cm,minimum height=1.6cm,align=center,font=\normalsize}]
+    \node[sys] at (0,0) {\textbf{Baseline}\\[2pt]\small BM25, та же LLM,\\\small без порога};
+    \node[sys,draw=miptblue,fill=miptblue,text=white] at (4.5,0) {\textbf{Итоговая}\\[2pt]\small полный конвейер};
+    \node[sys,draw=miptblue] at (9,0) {\textbf{Без Википедии}\\[2pt]\small только документы};
+  \end{tikzpicture}
+
+  \vspace{0.5cm}
+  \small\textcolor{miptgrey}{Поиск, верность ответов по LLM-судье, ссылки, отказы, повтор того же вопроса. Каждый прогон записан в MLflow.}
+\end{frame}
+
+% 9. Retrieval results
+\begin{frame}{Реранкер поднимает нужный документ на первое место}
+  \centering\vspace*{0.3cm}
+  \includegraphics[width=0.92\textwidth]{chart-retrieval.pdf}
+\end{frame}
+
+% 10. Answer results
+\begin{frame}{Отличие от baseline}
+  \centering
+  \includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{chart-answers.pdf}
+\end{frame}
+
+% 6. Refusal threshold
+\begin{frame}{Если ответа нет в документах, система отказывает}
+  \centering
+  \includegraphics[width=0.95\textwidth]{chart-gate.pdf}
+
+  \small\textcolor{miptgrey}{30 вопросов dev-набора. Порог подобран на половине вопросов и проверен на другой.}
+\end{frame}
+
+% 7. External source
+\begin{frame}{Без Википедии система продолжает отвечать по документам}
+  \centering
+  \begin{tikzpicture}[scale=0.8,transform shape,
+      stage/.style={draw=miptblue,very thick,fill=miptlight,rounded corners=3pt,minimum width=2.7cm,minimum height=1.15cm,align=center,font=\normalsize\bfseries},
+      main/.style={stage,fill=miptblue,text=white},
+      note/.style={font=\footnotesize,text=miptgrey,align=center},
+      arr/.style={-{Latex[length=2.5mm]},very thick,miptblue}]
+    \node[stage] (q) at (0,0) {Вопрос};
+    \node[stage] (loc) at (3.9,1.1) {Документы};
+    \node[stage,dashed,draw=miptgrey,fill=white] (wiki) at (3.9,-1.1) {Википедия};
+    \node[stage] (rr) at (7.8,0) {Общий\\реранкер};
+    \node[main] (ans) at (11.2,0) {Ответ};
+    \draw[arr] (q) -- (loc);
+    \draw[arr,miptgrey] (q) -- node[note,below left] {ключевые слова} (wiki);
+    \draw[arr] (loc) -- (rr);
+    \draw[arr,miptgrey,dashed] (wiki) -- (rr);
+    \draw[arr] (rr) -- (ans);
+    \node[note,below=0.15cm of wiki,align=center] {до 5 с, один повтор,\\отключение после 3 сбоев};
+  \end{tikzpicture}
+
+  \vfill
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \centering\shot{width=\linewidth}{shot-wiki.png}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \small
+      \textcolor{miptgrey}{Тест сбоя}\\
+      \texttt{\scriptsize EXTERNAL\_BASE\_URL=http://127.0.0.1:1}\\[6pt]
+      \textcolor{miptgrey}{Результат}\\
+      \textbf{HTTP 200}, ответ по документам,\\статус \texttt{unavailable}
+    \end{column}
+  \end{columns}
+  \vspace*{0cm}
+\end{frame}
+
+% 11. Errors
+\begin{frame}{Чаще всего модель пишет факт, которого нет в источнике}
+  \begin{columns}[c]
+    \begin{column}{0.48\textwidth}
+      \includegraphics[width=\textwidth]{chart-errors.pdf}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \centering\shot{width=\linewidth}{shot-tcp.png}\par\smallskip
+      {\footnotesize\textcolor{miptgrey}{Ссылка 1 ведёт на инструкцию PhonerLite, где нет определения TCP}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 12. Trade-off
+\begin{frame}{Зависимость результата от времени}
+  \centering\vspace*{0.2cm}
+  \includegraphics[height=0.72\textheight]{chart-tradeoff.pdf}
+
+  \small\textcolor{miptgrey}{Векторы bge-m3, процессор без GPU}
+\end{frame}
+
+
+

@@ -136,10 +136,21 @@
     }
 
     @keyframes dots {
-      0% { content: ""; }
-      25% { content: "."; }
-      50% { content: ".."; }
-      75% { content: "..."; }
+      0% {
+        content: "";
+      }
+
+      25% {
+        content: ".";
+      }
+
+      50% {
+        content: "..";
+      }
+
+      75% {
+        content: "...";
+      }
     }
 
     .refusal {
@@ -167,7 +178,7 @@
 
     .source {
       display: grid;
-      grid-template-columns: 1.5em 1fr;
+      grid-template-columns: 1.5em minmax(0, 1fr);
       padding: 6px 8px;
       margin: 0 -8px;
       border-radius: 4px;
@@ -216,30 +227,62 @@
       display: block;
     }
 
-    details {
-      margin-top: 14px;
-      font-size: .875rem;
+    .found h3 {
+      margin: 22px 0 4px;
+      font: 600 .8125rem/1.4 var(--sans);
       color: var(--muted);
     }
 
-    summary {
-      cursor: pointer;
-      width: fit-content;
+    .source .head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
     }
 
-    details ol {
-      margin: 8px 0 0;
-      padding-left: 1.5em;
+    .source .head .doc {
+      display: flex;
+      align-items: baseline;
+      min-width: 0;
     }
 
-    details li {
-      margin-bottom: 6px;
-      overflow-wrap: anywhere;
+    .source .doc .t {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    details li b {
-      color: var(--ink);
-      font-weight: 600;
+    .source .from {
+      flex-shrink: 0;
+    }
+
+    .source .score {
+      margin-left: auto;
+      font-size: .8125rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+
+    .source:not(.cited) .n {
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .source.below .n,
+    .source.below .doc,
+    .source.below .doc a,
+    .source.below .from,
+    .source.below .score,
+    .source.below .text {
+      color: #a3abaf;
+    }
+
+    .threshold {
+      list-style: none;
+      margin: 4px 0;
+      padding-top: 2px;
+      border-top: 1px dashed #a3abaf;
+      font-size: .8125rem;
+      color: var(--muted);
     }
 
     footer {
@@ -408,6 +451,12 @@
       error: "Википедия вернула ошибку, ответ только по документам.",
     };
 
+    // Frozen in config.toml for the whole run, so one read at page load is enough.
+    let threshold = null;
+    fetch("/health").then(r => r.json()).then(h => { threshold = h.refusal_threshold ?? null; }).catch(() => { });
+
+    const fmt = (x, digits) => x.toLocaleString("ru-RU", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace("-", "−");
+
     const thread = document.getElementById("thread");
     const form = document.getElementById("ask");
     const input = form.question;
@@ -435,22 +484,24 @@
       return order;
     }
 
-    function renderAnswer(text, order, items) {
+    function renderAnswer(text, sources, found) {
+      const order = labelOrder(text);
       const p = el("p", { class: "answer" });
       let last = 0;
       for (const m of text.matchAll(LABEL_GROUP)) {
         p.append(text.slice(last, m.index).replace(/\s+$/, ""));
         for (const label of m[1].split(/\s*[,;]\s*/)) {
-          const i = order.indexOf(label.toUpperCase());
-          if (i < 0 || i >= items.length) continue;
-          const source = items[i];
-          const b = el("button", { type: "button", class: "cite", "aria-label": `Источник ${i + 1}` }, String(i + 1));
+          const source = sources[order.indexOf(label.toUpperCase())];
+          const item = source && found.items.get(source.chunk_id);
+          if (!item) continue;
+          const n = found.ranks.get(source.chunk_id);
+          const b = el("button", { type: "button", class: "cite", "aria-label": `Источник ${n}` }, String(n));
           for (const [ev, on] of [["mouseenter", true], ["mouseleave", false], ["focus", true], ["blur", false]]) {
-            b.addEventListener(ev, () => source.classList.toggle("lit", on));
+            b.addEventListener(ev, () => item.classList.toggle("lit", on));
           }
           b.addEventListener("click", () => {
-            source.classList.add("open");
-            source.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            item.classList.add("open");
+            item.scrollIntoView({ block: "nearest", behavior: "smooth" });
           });
           p.append(b);
         }
@@ -460,13 +511,43 @@
       return p;
     }
 
-    function renderSources(sources) {
-      return el("ol", { class: "sources" }, ...sources.map((s, i) => {
-        const name = s.url ? el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.doc_id) : s.doc_id;
-        const item = el("li", { class: "source", tabindex: "0", "aria-expanded": "false" },
-          el("span", { class: "n" }, String(i + 1)),
-          el("span", { class: "doc" }, name, s.source_type === "external" ? el("span", { class: "from" }, "Википедия") : ""),
-          el("p", { class: "text" }, s.excerpt));
+    // A local file's title is its file name; the document's own title is its first heading.
+    function sourceName(r) {
+      if (r.source_type === "external") {
+        const name = r.url ? el("a", { class: "t", href: r.url, target: "_blank", rel: "noopener" }, r.title) : el("span", { class: "t" }, r.title);
+        return el("span", { class: "doc" }, name, el("span", { class: "from" }, "Википедия"));
+      }
+      const heading = r.section?.split(" > ")[0];
+      return heading
+        ? el("span", { class: "doc", title: r.section }, el("span", { class: "t" }, heading), el("span", { class: "from" }, r.doc_id))
+        : el("span", { class: "doc" }, el("span", { class: "t" }, r.doc_id));
+    }
+
+    // One list for everything the search found; a cited fragment shows the excerpt
+    // around the claim, the rest show their opening.
+    function renderFound(data) {
+      const cited = new Map(data.sources.map(s => [s.chunk_id, s]));
+      const rows = [...data.retrieved];
+      for (const s of data.sources) {
+        if (!rows.some(r => r.chunk_id === s.chunk_id)) {
+          rows.push({ ...s, title: s.doc_id, rank: rows.length + 1, score: null });
+        }
+      }
+      const list = el("ol", { class: "sources" });
+      const items = new Map();
+      const ranks = new Map();
+      let crossed = false;
+      for (const r of rows) {
+        const below = threshold !== null && r.score !== null && r.score < threshold;
+        if (below && !crossed) {
+          list.append(el("li", { class: "threshold" }, `порог отказа ${fmt(threshold, 3)}`));
+          crossed = true;
+        }
+        const s = cited.get(r.chunk_id);
+        const item = el("li", { class: `source${s ? " cited" : ""}${below ? " below" : ""}`, tabindex: "0", "aria-expanded": "false" },
+          el("span", { class: "n" }, String(r.rank)),
+          el("span", { class: "head" }, sourceName(r), r.score === null ? "" : el("span", { class: "score" }, fmt(r.score, 2))),
+          el("p", { class: "text" }, s ? s.excerpt : r.excerpt));
         const toggle = (e) => {
           if (e.target.closest("a")) return;
           const open = item.classList.toggle("open");
@@ -474,31 +555,39 @@
         };
         item.addEventListener("click", toggle);
         item.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
-        return item;
-      }));
+        list.append(item);
+        items.set(r.chunk_id, item);
+        ranks.set(r.chunk_id, r.rank);
+      }
+      return { section: el("section", { class: "found" }, el("h3", {}, "Что нашлось"), list), items, ranks };
     }
 
-    function renderFound(retrieved) {
-      return el("details", {},
-        el("summary", {}, "Что нашёл поиск"),
-        el("ol", {}, ...retrieved.map(r =>
-          el("li", {}, el("b", {}, r.doc_id), " ", r.excerpt.slice(0, 140) + "…"))));
+    // A refusal comes either from the gate, before the model, or from the model itself.
+    function refusalReason(retrieved) {
+      if (threshold === null || !retrieved?.length) return null;
+      const best = Math.max(...retrieved.map(r => r.score));
+      return best < threshold
+        ? `Лучший фрагмент оценён в ${fmt(best, 2)}, ниже порога ${fmt(threshold, 3)}. Модель не вызывалась.`
+        : `Лучший фрагмент оценён в ${fmt(best, 2)}, выше порога ${fmt(threshold, 3)}. Отказала модель: в найденном не хватило фактов.`;
     }
 
     function render(slot, data, wiki) {
       const parts = [];
-      if (data.status === "answered") {
-        const order = labelOrder(data.answer);
-        const list = renderSources(data.sources);
-        parts.push(renderAnswer(data.answer, order, [...list.children]), list);
+      const found = data.retrieved?.length || data.sources?.length ? renderFound(data) : null;
+      if (data.status === "answered" && found) {
+        parts.push(renderAnswer(data.answer, data.sources, found));
+      } else if (data.status === "answered") {
+        parts.push(el("p", { class: "answer" }, data.answer));
       } else if (data.status === "insufficient_evidence") {
         parts.push(el("p", { class: "refusal" }, "В документах нет ответа на этот вопрос."));
+        const reason = refusalReason(data.retrieved);
+        if (reason) parts.push(el("p", { class: "note" }, reason));
       } else {
         parts.push(el("p", { class: "error" }, "Модель не ответила. Повторите вопрос через минуту."));
       }
       const missed = wiki ? WIKI_MISSED[data.external_source?.status] : null;
       if (missed) parts.push(el("p", { class: "note" }, missed));
-      if (data.retrieved?.length) parts.push(renderFound(data.retrieved));
+      if (found) parts.push(found.section);
       slot.replaceChildren(...parts);
     }
 
